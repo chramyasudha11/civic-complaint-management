@@ -164,7 +164,7 @@ def test_admin_staff_directory_paginates_and_preserves_role_search(tmp_path):
     second_page = client.get("/admin/users?q=Employee&role=employee&page=2")
     assert b"Employee 11" in second_page.data
     assert b"Employee 10" in second_page.data
-    assert b"Employee 11" not in second_page.data
+    assert b"Employee 09" not in second_page.data
 
 
 def test_admin_staff_directory_clamps_out_of_range_page(tmp_path):
