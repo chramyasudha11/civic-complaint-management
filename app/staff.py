@@ -132,12 +132,34 @@ def update_complaint_status(complaint_id):
 def assignment_board():
     db = get_db()
     employees = db.execute("""SELECT u.id, u.full_name, COUNT(c.id) AS active_count FROM users u LEFT JOIN complaints c ON c.assigned_to = u.id AND c.status NOT IN ('resolved', 'rejected') WHERE u.role = 'employee' GROUP BY u.id, u.full_name ORDER BY u.full_name""").fetchall()
+    search_term = request.args.get("q", "").strip()[:100]
+    selected_status = request.args.get("status", "").strip()
+    selected_assignment = request.args.get("assignment", "").strip()
+    filters = ["c.status NOT IN ('resolved', 'rejected')"]
+    values = []
+    if search_term:
+        filters.append("(c.title LIKE ? OR CAST(c.id AS TEXT) = ?)")
+        values.extend([f"%{search_term}%", search_term.lstrip("#")])
+    if selected_status in {"submitted", "under_review", "in_progress"}:
+        filters.append("c.status = ?")
+        values.append(selected_status)
+    else:
+        selected_status = ""
+    if selected_assignment == "unassigned":
+        filters.append("c.assigned_to IS NULL")
+    elif selected_assignment == "assigned":
+        filters.append("c.assigned_to IS NOT NULL")
+    else:
+        selected_assignment = ""
     complaints = db.execute(
         """SELECT c.id, c.title, c.status, u.full_name AS employee_name
            FROM complaints c LEFT JOIN users u ON u.id = c.assigned_to
-           WHERE c.status NOT IN ('resolved', 'rejected') ORDER BY c.created_at"""
+           WHERE """ + " AND ".join(filters) + " ORDER BY c.created_at, c.id",
+        values,
     ).fetchall()
-    return render_template("staff/assignments.html", employees=employees, complaints=complaints)
+    return render_template("staff/assignments.html", employees=employees, complaints=complaints,
+                           search_term=search_term, selected_status=selected_status,
+                           selected_assignment=selected_assignment)
 
 
 @staff.post("/staff/complaints/<int:complaint_id>/assign")
