@@ -1,5 +1,7 @@
 import sqlite3
 
+from werkzeug.security import generate_password_hash
+
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from app.auth import roles_required
 from app.database import get_db
@@ -80,3 +82,35 @@ def delete_ward(ward_id):
     else:
         flash("Ward deleted." if cursor.rowcount else "Ward not found.", "success" if cursor.rowcount else "error")
     return redirect(url_for("admin.configuration"))
+
+
+@admin.route("/users", methods=("GET", "POST"))
+@roles_required("admin")
+def manage_users():
+    db = get_db()
+    if request.method == "POST":
+        full_name = request.form.get("full_name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        role = request.form.get("role", "").strip()
+        if not full_name or len(full_name) > 100:
+            flash("Name must contain 1 to 100 characters.", "error")
+        elif "@" not in email or "." not in email.rsplit("@", 1)[-1]:
+            flash("Enter a valid email address.", "error")
+        elif len(password) < 12:
+            flash("Staff passwords must contain at least 12 characters.", "error")
+        elif role not in {"employee", "supervisor"}:
+            flash("Choose employee or supervisor as the staff role.", "error")
+        else:
+            try:
+                db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, ?)",
+                           (full_name, email, generate_password_hash(password), role))
+                db.commit()
+            except sqlite3.IntegrityError:
+                db.rollback()
+                flash("An account with that email already exists.", "error")
+            else:
+                flash("Staff account created.", "success")
+                return redirect(url_for("admin.manage_users"))
+    users = db.execute("SELECT id, full_name, email, role, created_at FROM users ORDER BY role, full_name").fetchall()
+    return render_template("staff/users.html", users=users)
