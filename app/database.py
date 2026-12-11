@@ -26,6 +26,9 @@ def init_db():
     database = get_db()
     schema_path = Path(__file__).with_name("schema.sql")
     database.executescript(schema_path.read_text(encoding="utf-8"))
+    complaint_columns = {row["name"] for row in database.execute("PRAGMA table_info(complaints)")}
+    if "due_at" not in complaint_columns:
+        database.execute("ALTER TABLE complaints ADD COLUMN due_at TEXT")
     database.commit()
 
 

@@ -7,3 +7,4 @@ class Config:
     DATABASE = os.environ.get("DATABASE_PATH", "instance/civic_complaints.sqlite3")
     UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER", "instance/uploads")
     MAX_CONTENT_LENGTH = 5 * 1024 * 1024
+    COMPLAINT_SLA_HOURS = int(os.environ.get('COMPLAINT_SLA_HOURS', '72'))
