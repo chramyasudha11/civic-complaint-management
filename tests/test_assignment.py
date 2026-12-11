@@ -88,8 +88,8 @@ def test_assignment_is_rejected_when_employee_reaches_workload_limit(tmp_path):
     with app.app_context():
         db = get_db()
         db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Second Employee', 'second@example.com', 'x', 'employee')")
-        db.execute("INSERT INTO complaints (citizen_id, assigned_to, title, category, description) VALUES (1, 3, 'Street light', 'Electrical', 'Street light is not working.')")
-        db.execute("INSERT INTO complaints (citizen_id, assigned_to, title, category, description) VALUES (1, 3, 'Water leak', 'Water', 'Water leak near the school.')")
+        db.execute("INSERT INTO complaints (citizen_id, assigned_to, title, category, description) VALUES (1, 4, 'Street light', 'Electrical', 'Street light is not working.')")
+        db.execute("INSERT INTO complaints (citizen_id, assigned_to, title, category, description) VALUES (1, 4, 'Water leak', 'Water', 'Water leak near the school.')")
         db.commit()
     response = client.post("/staff/complaints/1/assign", data={"employee_id": "4"}, follow_redirects=True)
     assert b"workload limit" in response.data
