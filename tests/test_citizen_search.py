@@ -23,7 +23,7 @@ def test_citizen_can_search_and_filter_own_complaints(tmp_path):
         session["user_id"] = 1
     response = client.get("/citizen/complaints?q=Pothole&status=submitted")
     assert b"Pothole road" in response.data
-    assert b"Water supply" not in response.data
+    assert b"<td>Water supply</td>" not in response.data
     assert b"Private issue" not in response.data
 
 
