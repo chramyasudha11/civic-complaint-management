@@ -79,6 +79,12 @@ def update_complaint_status(complaint_id):
         "INSERT INTO complaint_history (complaint_id, actor_id, old_status, new_status, note) VALUES (?, ?, ?, ?, ?)",
         (complaint_id, g.user["id"], complaint["status"], new_status, note or "Status updated by municipal staff"),
     )
+    db.execute(
+        "INSERT INTO notifications (user_id, complaint_id, message) VALUES (?, ?, ?)",
+        (complaint["citizen_id"], complaint_id,
+         "Your complaint status changed from " + complaint["status"].replace("_", " ") +
+         " to " + new_status.replace("_", " ") + "."),
+    )
     db.commit()
     flash("Complaint status updated.", "success")
     return redirect(url_for("staff.complaint_queue"))
