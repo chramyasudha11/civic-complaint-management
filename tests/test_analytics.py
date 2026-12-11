@@ -31,6 +31,8 @@ def test_supervisor_analytics_summarizes_complaints_and_feedback(tmp_path):
     assert b"Department performance" in response.data
     assert b"Public Works" in response.data
     assert b"100.0%" in response.data
+    assert b"Monthly complaint trends" in response.data
+    assert b"Submitted" in response.data
     assert b"Central Ward" in response.data
     assert b"<td>1</td>" in response.data
 
