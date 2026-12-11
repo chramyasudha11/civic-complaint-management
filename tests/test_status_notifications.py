@@ -67,3 +67,36 @@ def test_status_change_notification_is_not_sent_when_transition_is_invalid(tmp_p
         assert get_db().execute(
             "SELECT COUNT(*) FROM notifications"
         ).fetchone()[0] == 0
+
+ 
+def test_resolution_requires_a_meaningful_note(tmp_path):
+    client, app = make_client(tmp_path)
+    with app.app_context():
+        db = get_db()
+        db.execute("UPDATE complaints SET status = 'in_progress' WHERE id = 1")
+        db.commit()
+    response = client.post("/staff/complaints/1/status", data={"status": "resolved", "note": "Fixed"}, follow_redirects=True)
+    assert b"at least 20 characters" in response.data
+    with app.app_context():
+        db = get_db()
+        assert db.execute("SELECT status FROM complaints WHERE id = 1").fetchone()[0] == "in_progress"
+        assert db.execute("SELECT COUNT(*) FROM complaint_history").fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM notifications").fetchone()[0] == 0
+
+
+def test_resolution_note_is_saved_in_complaint_history(tmp_path):
+    client, app = make_client(tmp_path)
+    with app.app_context():
+        db = get_db()
+        db.execute("UPDATE complaints SET status = 'in_progress' WHERE id = 1")
+        db.commit()
+    note = "Pothole filled and road surface inspected."
+    response = client.post("/staff/complaints/1/status", data={"status": "resolved", "note": note})
+    assert response.status_code == 302
+    with app.app_context():
+        db = get_db()
+        history = db.execute("SELECT note, old_status, new_status FROM complaint_history").fetchone()
+        assert history["note"] == note
+        assert history["old_status"] == "in_progress"
+        assert history["new_status"] == "resolved"
+        assert db.execute("SELECT status FROM complaints WHERE id = 1").fetchone()[0] == "resolved"
