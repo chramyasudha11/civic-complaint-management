@@ -97,4 +97,37 @@ def complaint_detail(complaint_id):
         (complaint_id,),
     ).fetchall()
     files = db.execute("SELECT id, original_filename, created_at FROM attachments WHERE complaint_id = ? ORDER BY id DESC", (complaint_id,)).fetchall()
-    return render_template("citizen/complaint_detail.html", complaint=complaint, history=history, attachments=files)
+    feedback = db.execute("SELECT rating, comment FROM feedback WHERE complaint_id = ?", (complaint_id,)).fetchone()
+    return render_template("citizen/complaint_detail.html", complaint=complaint, history=history, attachments=files, feedback=feedback)
+
+
+@citizen.route("/complaints/<int:complaint_id>/feedback", methods=("GET", "POST"))
+@login_required
+def submit_feedback(complaint_id):
+    if g.user["role"] != "citizen":
+        return "Citizen access required.", 403
+    db = get_db()
+    complaint = db.execute("SELECT id, title, status FROM complaints WHERE id = ? AND citizen_id = ?", (complaint_id, g.user["id"])).fetchone()
+    if complaint is None:
+        from flask import abort
+        abort(404)
+    if complaint["status"] != "resolved":
+        flash("Feedback is available after a complaint is resolved.", "error")
+        return redirect(url_for("citizen.complaint_detail", complaint_id=complaint_id))
+    existing = db.execute("SELECT rating, comment FROM feedback WHERE complaint_id = ?", (complaint_id,)).fetchone()
+    if request.method == "GET":
+        return render_template("citizen/feedback.html", complaint=complaint, feedback=existing)
+    rating_value = request.form.get("rating", "").strip()
+    comment = request.form.get("comment", "").strip()
+    if existing:
+        flash("Feedback has already been submitted for this complaint.", "error")
+    elif rating_value not in {"1", "2", "3", "4", "5"}:
+        flash("Choose a rating from 1 to 5.", "error")
+    elif len(comment) > 1000:
+        flash("Feedback must be 1000 characters or fewer.", "error")
+    else:
+        db.execute("INSERT INTO feedback (complaint_id, citizen_id, rating, comment) VALUES (?, ?, ?, ?)",
+                   (complaint_id, g.user["id"], int(rating_value), comment))
+        db.commit()
+        flash("Thank you for your feedback.", "success")
+    return redirect(url_for("citizen.complaint_detail", complaint_id=complaint_id))
