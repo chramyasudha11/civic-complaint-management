@@ -17,6 +17,18 @@ def load_logged_in_user():
     ).fetchone() if user_id else None
 
 
+def roles_required(*allowed_roles):
+    def decorator(view):
+        @functools.wraps(view)
+        @login_required
+        def wrapped_view(**kwargs):
+            if g.user["role"] not in allowed_roles:
+                return render_template("errors/forbidden.html"), 403
+            return view(**kwargs)
+        return wrapped_view
+    return decorator
+
+
 def login_required(view):
     @functools.wraps(view)
     def wrapped_view(**kwargs):
