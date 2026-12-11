@@ -64,3 +64,42 @@ def update_complaint_status(complaint_id):
     db.commit()
     flash("Complaint status updated.", "success")
     return redirect(url_for("staff.complaint_queue"))
+
+
+@staff.get("/staff/assignments")
+@roles_required("supervisor", "admin")
+def assignment_board():
+    db = get_db()
+    employees = db.execute("SELECT id, full_name FROM users WHERE role = 'employee' ORDER BY full_name").fetchall()
+    complaints = db.execute(
+        """SELECT c.id, c.title, c.status, u.full_name AS employee_name
+           FROM complaints c LEFT JOIN users u ON u.id = c.assigned_to
+           WHERE c.status NOT IN ('resolved', 'rejected') ORDER BY c.created_at"""
+    ).fetchall()
+    return render_template("staff/assignments.html", employees=employees, complaints=complaints)
+
+
+@staff.post("/staff/complaints/<int:complaint_id>/assign")
+@roles_required("supervisor", "admin")
+def assign_complaint(complaint_id):
+    db = get_db()
+    complaint = db.execute("SELECT id, status FROM complaints WHERE id = ?", (complaint_id,)).fetchone()
+    employee_id = request.form.get("employee_id", "").strip()
+    employee = db.execute("SELECT id FROM users WHERE id = ? AND role = 'employee'", (employee_id,)).fetchone()
+    if complaint is None:
+        return "Complaint not found.", 404
+    if employee is None:
+        flash("Choose an active employee account.", "error")
+        return redirect(url_for("staff.assignment_board"))
+    db.execute("UPDATE complaints SET assigned_to = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (employee["id"], complaint_id))
+    db.execute(
+        "INSERT INTO complaint_history (complaint_id, actor_id, old_status, new_status, note) VALUES (?, ?, ?, ?, ?)",
+        (complaint_id, g.user["id"], complaint["status"], complaint["status"], "Complaint assigned to employee #" + str(employee["id"])),
+    )
+    db.execute(
+        "INSERT INTO notifications (user_id, complaint_id, message) VALUES (?, ?, ?)",
+        (employee["id"], complaint_id, "A civic complaint has been assigned to you."),
+    )
+    db.commit()
+    flash("Complaint assigned successfully.", "success")
+    return redirect(url_for("staff.assignment_board"))
