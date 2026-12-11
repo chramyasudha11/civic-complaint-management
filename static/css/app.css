@@ -33,3 +33,7 @@ th, td { padding: .85rem; border-bottom: 1px solid #e7edf5; vertical-align: top;
 .notification-list li.unread { border-left: 4px solid #2457a7; background: #f5f9ff; }
 .notification-list p { margin: .2rem 0 .5rem; }
 .notification-list small { display: block; color: #65758b; margin-top: .4rem; }
+
+.filter-bar { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem; margin: 1rem 0 1.5rem; padding: 1rem; background: white; border: 1px solid #dce5f0; border-radius: .75rem; }
+.filter-bar label { display: grid; gap: .35rem; }
+.filter-bar input, .filter-bar select { padding: .65rem; border: 1px solid #cbd6e5; border-radius: .4rem; font: inherit; }

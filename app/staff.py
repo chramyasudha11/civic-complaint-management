@@ -28,18 +28,33 @@ def admin_dashboard():
 @roles_required("employee", "supervisor", "admin")
 def complaint_queue():
     db = get_db()
+    filters = []
+    values = []
     if g.user["role"] == "employee":
-        complaints = db.execute(
-            """SELECT c.id, c.title, c.category, c.status, c.priority, c.created_at, u.full_name AS citizen_name
-               FROM complaints c JOIN users u ON u.id = c.citizen_id
-               WHERE c.assigned_to = ? ORDER BY c.created_at""", (g.user["id"],)
-        ).fetchall()
-    else:
-        complaints = db.execute(
-            """SELECT c.id, c.title, c.category, c.status, c.priority, c.created_at, u.full_name AS citizen_name
-               FROM complaints c JOIN users u ON u.id = c.citizen_id ORDER BY c.created_at"""
-        ).fetchall()
-    return render_template("staff/complaints.html", complaints=complaints, transitions=ALLOWED_TRANSITIONS)
+        filters.append("c.assigned_to = ?")
+        values.append(g.user["id"])
+    search_term = request.args.get("q", "").strip()[:100]
+    selected_status = request.args.get("status", "").strip()
+    selected_category = request.args.get("category", "").strip()
+    if search_term:
+        filters.append("(c.title LIKE ? OR c.description LIKE ? OR CAST(c.id AS TEXT) = ?)")
+        values.extend([f"%{search_term}%", f"%{search_term}%", search_term.lstrip("#")])
+    if selected_status:
+        filters.append("c.status = ?")
+        values.append(selected_status)
+    if selected_category:
+        filters.append("c.category = ?")
+        values.append(selected_category)
+    where_clause = " WHERE " + " AND ".join(filters) if filters else ""
+    complaints = db.execute(
+        """SELECT c.id, c.title, c.category, c.status, c.priority, c.created_at, u.full_name AS citizen_name
+           FROM complaints c JOIN users u ON u.id = c.citizen_id""" + where_clause +
+        " ORDER BY c.created_at DESC, c.id DESC", values
+    ).fetchall()
+    categories = db.execute("SELECT DISTINCT category FROM complaints ORDER BY category").fetchall()
+    return render_template("staff/complaints.html", complaints=complaints, transitions=ALLOWED_TRANSITIONS,
+                           search_term=search_term, selected_status=selected_status,
+                           selected_category=selected_category, categories=categories)
 
 
 @staff.post("/staff/complaints/<int:complaint_id>/status")
