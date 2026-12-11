@@ -149,5 +149,16 @@ def manage_users():
     if selected_role in {"employee", "supervisor"}:
         filters.append("role = ?")
         values.append(selected_role)
-    users = db.execute("SELECT id, full_name, email, role, created_at FROM users WHERE " + " AND ".join(filters) + " ORDER BY role, full_name", values).fetchall()
-    return render_template("staff/users.html", users=users, search_term=search_term, selected_role=selected_role)
+    where_clause = " WHERE " + " AND ".join(filters)
+    total = db.execute("SELECT COUNT(*) FROM users" + where_clause, values).fetchone()[0]
+    per_page = 10
+    page_count = max((total + per_page - 1) // per_page, 1)
+    page = max(request.args.get("page", 1, type=int) or 1, 1)
+    page = min(page, page_count)
+    users = db.execute(
+        "SELECT id, full_name, email, role, created_at FROM users" + where_clause +
+        " ORDER BY role, full_name, id LIMIT ? OFFSET ?",
+        values + [per_page, (page - 1) * per_page],
+    ).fetchall()
+    return render_template("staff/users.html", users=users, search_term=search_term,
+                           selected_role=selected_role, page=page, page_count=page_count, total=total)
