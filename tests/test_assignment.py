@@ -8,6 +8,7 @@ def make_supervisor_client(tmp_path):
         SECRET_KEY = "test-secret"
         DEBUG = False
         DATABASE = str(tmp_path / "assignment.sqlite3")
+        MAX_ACTIVE_COMPLAINTS_PER_EMPLOYEE = 2
     app = create_app(TestConfig)
     with app.app_context():
         init_db()
@@ -80,3 +81,29 @@ def test_assigning_same_employee_does_not_create_duplicate_history_or_notificati
         db = get_db()
         assert db.execute("SELECT COUNT(*) FROM notifications").fetchone()[0] == before_notifications
         assert db.execute("SELECT COUNT(*) FROM complaint_history").fetchone()[0] == before_history
+
+
+def test_assignment_is_rejected_when_employee_reaches_workload_limit(tmp_path):
+    client, app = make_supervisor_client(tmp_path)
+    with app.app_context():
+        db = get_db()
+        db.execute("INSERT INTO complaints (citizen_id, assigned_to, title, category, description) VALUES (1, 3, 'Street light', 'Electrical', 'Street light is not working.')")
+        db.execute("INSERT INTO complaints (citizen_id, assigned_to, title, category, description) VALUES (1, 3, 'Water leak', 'Water', 'Water leak near the school.')")
+        db.commit()
+    response = client.post("/staff/complaints/1/assign", data={"employee_id": "4"}, follow_redirects=True)
+    assert b"workload limit" in response.data
+    with app.app_context():
+        assert get_db().execute("SELECT assigned_to FROM complaints WHERE id = 1").fetchone()[0] is None
+
+def test_resolved_complaints_do_not_count_toward_employee_capacity(tmp_path):
+    client, app = make_supervisor_client(tmp_path)
+    with app.app_context():
+        db = get_db()
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Second Employee', 'second@example.com', 'x', 'employee')")
+        db.execute("INSERT INTO complaints (citizen_id, assigned_to, title, category, description, status) VALUES (1, 4, 'Resolved task', 'Road', 'Already fixed.', 'resolved')")
+        db.execute("INSERT INTO complaints (citizen_id, assigned_to, title, category, description) VALUES (1, 4, 'Active task', 'Road', 'Needs repair.')")
+        db.commit()
+    response = client.post("/staff/complaints/1/assign", data={"employee_id": "4"})
+    assert response.status_code == 302
+    with app.app_context():
+        assert get_db().execute("SELECT assigned_to FROM complaints WHERE id = 1").fetchone()[0] == 4
