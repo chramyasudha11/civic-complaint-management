@@ -15,7 +15,8 @@ def test_supervisor_analytics_summarizes_complaints_and_feedback(tmp_path):
         db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Citizen', 'citizen@example.com', 'x', 'citizen')")
         db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Supervisor', 'supervisor@example.com', 'x', 'supervisor')")
         db.execute("INSERT INTO wards (name, area) VALUES ('Central Ward', 'City centre')")
-        db.execute("INSERT INTO complaints (citizen_id, ward_id, title, category, description, status, priority) VALUES (1, 1, 'Road issue', 'Road and potholes', 'Road is damaged near the bus stop.', 'resolved', 'urgent')")
+        db.execute("INSERT INTO departments (name, description) VALUES ('Public Works', 'Road and infrastructure services')")
+        db.execute("INSERT INTO complaints (citizen_id, department_id, ward_id, title, category, description, status, priority) VALUES (1, 1, 1, 'Road issue', 'Road and potholes', 'Road is damaged near the bus stop.', 'resolved', 'urgent')")
         db.execute("INSERT INTO feedback (complaint_id, citizen_id, rating, comment) VALUES (1, 1, 5, 'Good')")
         db.commit()
     client = app.test_client()
@@ -27,6 +28,9 @@ def test_supervisor_analytics_summarizes_complaints_and_feedback(tmp_path):
     assert b"Average citizen rating" in response.data
     assert b"Road and potholes" in response.data
     assert b"Ward-level service demand" in response.data
+    assert b"Department performance" in response.data
+    assert b"Public Works" in response.data
+    assert b"100.0%" in response.data
     assert b"Central Ward" in response.data
     assert b"<td>1</td>" in response.data
 
