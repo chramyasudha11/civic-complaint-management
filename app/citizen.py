@@ -94,4 +94,5 @@ def complaint_detail(complaint_id):
            WHERE h.complaint_id = ? ORDER BY h.created_at DESC, h.id DESC""",
         (complaint_id,),
     ).fetchall()
-    return render_template("citizen/complaint_detail.html", complaint=complaint, history=history)
+    files = db.execute("SELECT id, original_filename, created_at FROM attachments WHERE complaint_id = ? ORDER BY id DESC", (complaint_id,)).fetchall()
+    return render_template("citizen/complaint_detail.html", complaint=complaint, history=history, attachments=files)
