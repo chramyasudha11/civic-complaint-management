@@ -14,8 +14,10 @@ def make_client(tmp_path):
         db = get_db()
         db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Citizen', 'citizen@example.com', 'x', 'citizen')")
         db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Supervisor', 'supervisor@example.com', 'x', 'supervisor')")
-        db.execute("INSERT INTO complaints (citizen_id, title, category, description, status) VALUES (1, 'Road pothole', 'Road and potholes', 'Large pothole near the school gate.', 'submitted')")
-        db.execute("INSERT INTO complaints (citizen_id, title, category, description, status) VALUES (1, 'Water leak', 'Water supply', 'Water pipe leaking near the market.', 'in_progress')")
+        db.execute("INSERT INTO wards (name, area) VALUES ('Central Ward', 'City centre')")
+        db.execute("INSERT INTO wards (name, area) VALUES ('North Ward', 'Northern area')")
+        db.execute("INSERT INTO complaints (citizen_id, ward_id, title, category, description, status) VALUES (1, 1, 'Road pothole', 'Road and potholes', 'Large pothole near the school gate.', 'submitted')")
+        db.execute("INSERT INTO complaints (citizen_id, ward_id, title, category, description, status) VALUES (1, 2, 'Water leak', 'Water supply', 'Water pipe leaking near the market.', 'in_progress')")
         db.commit()
     client = app.test_client()
     with client.session_transaction() as session:
@@ -33,3 +35,17 @@ def test_staff_can_filter_by_status_and_category(tmp_path):
     response = make_client(tmp_path).get("/staff/complaints?status=submitted&category=Road+and+potholes")
     assert b"Road pothole" in response.data
     assert b"Water leak" not in response.data
+
+
+def test_staff_can_filter_complaints_by_ward(tmp_path):
+    response = make_client(tmp_path).get("/staff/complaints?ward_id=1")
+    assert response.status_code == 200
+    assert b"Road pothole" in response.data
+    assert b"Central Ward" in response.data
+    assert b"Water leak" not in response.data
+
+
+def test_invalid_ward_filter_returns_no_complaints(tmp_path):
+    response = make_client(tmp_path).get("/staff/complaints?ward_id=not-a-number")
+    assert response.status_code == 200
+    assert b"No complaints match the selected filters." in response.data
