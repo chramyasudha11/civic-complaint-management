@@ -82,6 +82,9 @@ def update_complaint_status(complaint_id):
         flash("That status transition is not allowed.", "error")
         return redirect(url_for("staff.complaint_queue"))
     note = request.form.get("note", "").strip()[:500]
+    if new_status == "resolved" and len(note) < 20:
+        flash("Add a resolution note of at least 20 characters before resolving this complaint.", "error")
+        return redirect(url_for("staff.complaint_queue"))
     db.execute("UPDATE complaints SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (new_status, complaint_id))
     db.execute(
         "INSERT INTO complaint_history (complaint_id, actor_id, old_status, new_status, note) VALUES (?, ?, ?, ?, ?)",
