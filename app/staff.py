@@ -1,7 +1,7 @@
 import csv
 from io import StringIO
 
-from flask import Blueprint, flash, g, make_response, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, g, make_response, redirect, render_template, request, url_for
 from app.auth import roles_required
 from app.database import get_db
 
@@ -102,7 +102,7 @@ def update_complaint_status(complaint_id):
 @roles_required("supervisor", "admin")
 def assignment_board():
     db = get_db()
-    employees = db.execute("SELECT id, full_name FROM users WHERE role = 'employee' ORDER BY full_name").fetchall()
+    employees = db.execute("""SELECT u.id, u.full_name, COUNT(c.id) AS active_count FROM users u LEFT JOIN complaints c ON c.assigned_to = u.id AND c.status NOT IN ('resolved', 'rejected') WHERE u.role = 'employee' GROUP BY u.id, u.full_name ORDER BY u.full_name""").fetchall()
     complaints = db.execute(
         """SELECT c.id, c.title, c.status, u.full_name AS employee_name
            FROM complaints c LEFT JOIN users u ON u.id = c.assigned_to
@@ -126,6 +126,11 @@ def assign_complaint(complaint_id):
     previous_employee_id = complaint["assigned_to"]
     if previous_employee_id == employee["id"]:
         flash("This complaint is already assigned to that employee.", "info")
+        return redirect(url_for("staff.assignment_board"))
+    workload_limit = current_app.config.get("MAX_ACTIVE_COMPLAINTS_PER_EMPLOYEE", 10)
+    active_count = db.execute("SELECT COUNT(*) FROM complaints WHERE assigned_to = ? AND status NOT IN ('resolved', 'rejected')", (employee["id"],)).fetchone()[0]
+    if active_count >= workload_limit:
+        flash("This employee has reached the active complaint workload limit.", "error")
         return redirect(url_for("staff.assignment_board"))
     db.execute("UPDATE complaints SET assigned_to = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (employee["id"], complaint_id))
     assignment_note = "Complaint assigned to employee #" + str(employee["id"])
