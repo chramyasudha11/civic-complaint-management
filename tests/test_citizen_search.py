@@ -67,3 +67,45 @@ def test_invalid_citizen_status_does_not_expose_other_complaints(tmp_path):
         session["user_id"] = 1
     response = client.get("/citizen/complaints?status=invalid")
     assert b"My issue" in response.data
+
+
+def test_citizen_can_filter_complaints_by_submission_date_range(tmp_path):
+    class TestConfig:
+        TESTING = True
+        SECRET_KEY = "test-secret"
+        DEBUG = False
+        DATABASE = str(tmp_path / "citizen-date-filter.sqlite3")
+    app = create_app(TestConfig)
+    with app.app_context():
+        init_db()
+        db = get_db()
+        db.execute("INSERT INTO users (full_name, email, password_hash) VALUES ('One', 'one@example.com', 'x')")
+        db.execute("INSERT INTO complaints (citizen_id, title, category, description, created_at) VALUES (1, 'Earlier issue', 'Other', 'An earlier civic issue description.', '2026-01-05 09:00:00')")
+        db.execute("INSERT INTO complaints (citizen_id, title, category, description, created_at) VALUES (1, 'Recent issue', 'Other', 'A recent civic issue description.', '2026-02-10 09:00:00')")
+        db.commit()
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+    response = client.get("/citizen/complaints?date_from=2026-02-01&date_to=2026-02-28")
+    assert b"Recent issue" in response.data
+    assert b"Earlier issue" not in response.data
+
+
+def test_invalid_citizen_date_filter_is_ignored(tmp_path):
+    class TestConfig:
+        TESTING = True
+        SECRET_KEY = "test-secret"
+        DEBUG = False
+        DATABASE = str(tmp_path / "citizen-invalid-date.sqlite3")
+    app = create_app(TestConfig)
+    with app.app_context():
+        init_db()
+        db = get_db()
+        db.execute("INSERT INTO users (full_name, email, password_hash) VALUES ('One', 'one@example.com', 'x')")
+        db.execute("INSERT INTO complaints (citizen_id, title, category, description) VALUES (1, 'My issue', 'Other', 'A detailed description of my civic issue.')")
+        db.commit()
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+    response = client.get("/citizen/complaints?date_from=not-a-date")
+    assert b"My issue" in response.data
