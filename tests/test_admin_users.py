@@ -86,3 +86,50 @@ def test_admin_staff_directory_excludes_citizen_accounts(tmp_path):
         session["user_id"] = 1
     response = client.get("/admin/users")
     assert b"citizen@example.com" not in response.data
+
+
+def test_admin_can_update_employee_contact_details(tmp_path):
+    class TestConfig:
+        TESTING = True
+        SECRET_KEY = "test-secret"
+        DEBUG = False
+        DATABASE = str(tmp_path / "staff-update.sqlite3")
+    app = create_app(TestConfig)
+    with app.app_context():
+        init_db()
+        db = get_db()
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Admin', 'admin@example.com', 'x', 'admin')")
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Old Name', 'old@example.com', 'x', 'employee')")
+        db.commit()
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+    response = client.post("/admin/users/2/update", data={"full_name": "Updated Name", "email": "updated@example.com"})
+    assert response.status_code == 302
+    with app.app_context():
+        row = get_db().execute("SELECT full_name, email, role FROM users WHERE id = 2").fetchone()
+    assert row["full_name"] == "Updated Name"
+    assert row["email"] == "updated@example.com"
+    assert row["role"] == "employee"
+
+
+def test_admin_cannot_edit_citizen_through_staff_editor(tmp_path):
+    class TestConfig:
+        TESTING = True
+        SECRET_KEY = "test-secret"
+        DEBUG = False
+        DATABASE = str(tmp_path / "staff-update-role-guard.sqlite3")
+    app = create_app(TestConfig)
+    with app.app_context():
+        init_db()
+        db = get_db()
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Admin', 'admin@example.com', 'x', 'admin')")
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Citizen', 'citizen@example.com', 'x', 'citizen')")
+        db.commit()
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+    response = client.post("/admin/users/2/update", data={"full_name": "Changed", "email": "changed@example.com"}, follow_redirects=True)
+    assert b"Only existing employee or supervisor" in response.data
+    with app.app_context():
+        assert get_db().execute("SELECT email FROM users WHERE id = 2").fetchone()["email"] == "citizen@example.com"
