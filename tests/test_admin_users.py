@@ -65,7 +65,7 @@ def test_admin_can_search_staff_by_name_and_filter_by_role(tmp_path):
     response = client.get("/admin/users?q=alice&role=employee")
     assert b"Alice Employee" in response.data
     assert b"Bob Supervisor" not in response.data
-    assert b"Admin" not in response.data
+    assert b"admin@example.com" not in response.data
 
 
 def test_admin_staff_directory_excludes_citizen_accounts(tmp_path):
