@@ -80,3 +80,34 @@ def test_notification_search_respects_read_state_filter(tmp_path):
     client.post("/notifications/1/read")
     response = client.get("/notifications/?q=complaint&state=unread")
     assert b"Your complaint was assigned" not in response.data
+
+
+def test_notification_inbox_paginates_and_keeps_search_filters(tmp_path):
+    client, app = make_client(tmp_path)
+    with app.app_context():
+        db = get_db()
+        for number in range(1, 13):
+            db.execute(
+                "INSERT INTO notifications (user_id, message) VALUES (1, ?)",
+                (f"Road update {number:02d}",),
+            )
+        db.commit()
+
+    first_page = client.get("/notifications/?q=Road&state=unread")
+    assert b"Road update 12" in first_page.data
+    assert b"Road update 03" not in first_page.data
+    assert b"Showing 10 of 12 notifications" in first_page.data
+    assert b"page=2" in first_page.data
+    second_page = client.get("/notifications/?q=Road&state=unread&page=2")
+    assert b"Road update 02" in second_page.data
+    assert b"Road update 01" in second_page.data
+    assert b"Your complaint was assigned" not in second_page.data
+    assert b"Showing 2 of 12 notifications" in second_page.data
+
+
+def test_notification_inbox_clamps_invalid_page_numbers(tmp_path):
+    client, _app = make_client(tmp_path)
+    response = client.get("/notifications/?page=999")
+    assert response.status_code == 200
+    assert b"Your complaint was assigned" in response.data
+    assert b"Page 1 of 1" in response.data
