@@ -265,6 +265,36 @@ def analytics():
                            by_status=by_status, feedback=feedback, by_ward=by_ward, by_department=by_department, monthly_trends=monthly_trends, sla_metrics=sla_metrics)
 
 
+@staff.get("/staff/reports/history.csv")
+@roles_required("supervisor", "admin")
+def export_complaint_history():
+    db = get_db()
+    rows = db.execute(
+        """SELECT h.id, h.complaint_id, c.title AS complaint_title,
+                  citizen.full_name AS citizen_name, actor.full_name AS actor_name,
+                  h.old_status, h.new_status, h.note, h.created_at
+           FROM complaint_history h
+           JOIN complaints c ON c.id = h.complaint_id
+           JOIN users citizen ON citizen.id = c.citizen_id
+           LEFT JOIN users actor ON actor.id = h.actor_id
+           ORDER BY h.created_at DESC, h.id DESC"""
+    ).fetchall()
+    output = StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Event reference", "Complaint reference", "Complaint", "Citizen", "Actor",
+                     "Previous status", "New status", "Event note", "Recorded at"])
+    for row in rows:
+        values = [row["id"], row["complaint_id"], row["complaint_title"], row["citizen_name"],
+                  row["actor_name"] or "System", row["old_status"] or "",
+                  row["new_status"], row["note"] or "", row["created_at"]]
+        writer.writerow([("'" + value if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")) else value)
+                         for value in values])
+    response = make_response(output.getvalue())
+    response.headers["Content-Type"] = "text/csv; charset=utf-8"
+    response.headers["Content-Disposition"] = "attachment; filename=civic-complaint-history.csv"
+    return response
+
+
 @staff.get("/staff/reports/complaints.csv")
 @roles_required("supervisor", "admin")
 def export_complaints():
