@@ -74,7 +74,7 @@ def test_citizen_cannot_reopen_after_submitting_feedback(tmp_path):
         )
         get_db().commit()
 
-    response = client.post("/citizen/complaints/1/reopen", follow_redirects=True)
+    response = client.post("/citizen/complaints/1/reopen", data={"reason": "The street light is still broken after the repair visit."}, follow_redirects=True)
     assert b"submitted resolution feedback cannot be reopened" in response.data
 
     with app.app_context():
