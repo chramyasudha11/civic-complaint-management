@@ -61,3 +61,22 @@ def test_invalid_notification_filter_shows_all_own_items(tmp_path):
     response = client.get("/notifications/?state=unknown")
     assert b"Your complaint was assigned" in response.data
     assert b"Private notification" not in response.data
+
+
+def test_user_can_search_notifications_by_message_and_complaint_reference(tmp_path):
+    client, app = make_client(tmp_path)
+    with app.app_context():
+        db = get_db()
+        db.execute("INSERT INTO complaints (citizen_id, title, category, description) VALUES (1, 'Broken street lamp', 'Street lighting', 'Street lamp is broken near the crossing.')")
+        db.execute("INSERT INTO notifications (user_id, complaint_id, message) VALUES (1, 1, 'Your street lighting complaint was received.')")
+        db.commit()
+    response = client.get("/notifications/?q=street")
+    assert b"Your street lighting complaint was received" in response.data
+    assert b"Private notification" not in response.data
+
+
+def test_notification_search_respects_read_state_filter(tmp_path):
+    client, app = make_client(tmp_path)
+    client.post("/notifications/1/read")
+    response = client.get("/notifications/?q=complaint&state=unread")
+    assert b"Your complaint was assigned" not in response.data
