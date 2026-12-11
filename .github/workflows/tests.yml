@@ -13,6 +13,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ['3.11', '3.12']
     steps:
@@ -28,4 +29,4 @@ jobs:
       - name: Compile application modules
         run: python -m compileall -q app
       - name: Run automated tests
-        run: pytest -q
+        run: python -m pytest -q
