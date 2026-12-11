@@ -8,3 +8,4 @@ class Config:
     UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER", "instance/uploads")
     MAX_CONTENT_LENGTH = 5 * 1024 * 1024
     COMPLAINT_SLA_HOURS = int(os.environ.get('COMPLAINT_SLA_HOURS', '72'))
+    MAX_ACTIVE_COMPLAINTS_PER_EMPLOYEE = int(os.environ.get("MAX_ACTIVE_COMPLAINTS_PER_EMPLOYEE", "10"))
