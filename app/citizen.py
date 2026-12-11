@@ -1,7 +1,9 @@
-from flask import Blueprint, g, render_template
+from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 from app.auth import login_required
+from app.database import get_db
 
 citizen = Blueprint("citizen", __name__, url_prefix="/citizen")
+CATEGORIES = ("Road and potholes", "Water supply", "Drainage", "Street lighting", "Waste management", "Public safety", "Other")
 
 
 @citizen.get("/")
@@ -10,3 +12,49 @@ def dashboard():
     if g.user["role"] != "citizen":
         return "This dashboard is for citizens only.", 403
     return render_template("citizen/dashboard.html", user=g.user)
+
+
+@citizen.route("/complaints/new", methods=("GET", "POST"))
+@login_required
+def new_complaint():
+    if g.user["role"] != "citizen":
+        return "Citizen access required.", 403
+    db = get_db()
+    wards = db.execute("SELECT id, name, area FROM wards ORDER BY name").fetchall()
+    if request.method == "POST":
+        title = request.form.get("title", "").strip()
+        category = request.form.get("category", "").strip()
+        description = request.form.get("description", "").strip()
+        ward_value = request.form.get("ward_id", "").strip()
+        error = None
+        if len(title) < 5 or len(title) > 120:
+            error = "Title must contain between 5 and 120 characters."
+        elif category not in CATEGORIES:
+            error = "Choose a valid complaint category."
+        elif len(description) < 20 or len(description) > 5000:
+            error = "Description must contain between 20 and 5000 characters."
+        ward_id = None
+        if error is None and ward_value:
+            if not ward_value.isdigit():
+                error = "Choose a valid ward."
+            else:
+                ward = db.execute("SELECT id FROM wards WHERE id = ?", (int(ward_value),)).fetchone()
+                if ward is None:
+                    error = "The selected ward does not exist."
+                else:
+                    ward_id = int(ward_value)
+        if error is None:
+            cursor = db.execute(
+                "INSERT INTO complaints (citizen_id, ward_id, title, category, description) VALUES (?, ?, ?, ?, ?)",
+                (g.user["id"], ward_id, title, category, description),
+            )
+            complaint_id = cursor.lastrowid
+            db.execute(
+                "INSERT INTO complaint_history (complaint_id, actor_id, old_status, new_status, note) VALUES (?, ?, NULL, 'submitted', ?)",
+                (complaint_id, g.user["id"], "Complaint submitted by citizen"),
+            )
+            db.commit()
+            flash("Your complaint has been submitted.", "success")
+            return redirect(url_for("citizen.complaint_detail", complaint_id=complaint_id))
+        flash(error, "error")
+    return render_template("citizen/new_complaint.html", categories=CATEGORIES, wards=wards)
