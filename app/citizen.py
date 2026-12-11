@@ -81,14 +81,23 @@ def complaint_list():
     db = get_db()
     search_term = request.args.get("q", "").strip()[:100]
     selected_status = request.args.get("status", "").strip()
+    selected_category = request.args.get("category", "").strip()
+    selected_priority = request.args.get("priority", "").strip().lower()
     filters = ["citizen_id = ?"]
     values = [g.user["id"]]
     if search_term:
         filters.append("(title LIKE ? OR description LIKE ? OR CAST(id AS TEXT) = ?)")
         values.extend([f"%{search_term}%", f"%{search_term}%", search_term.lstrip("#")])
-    if selected_status:
+    if selected_status in {"submitted", "under_review", "in_progress", "resolved", "rejected"}:
         filters.append("status = ?")
         values.append(selected_status)
+    if selected_category in CATEGORIES:
+        filters.append("category = ?")
+        values.append(selected_category)
+    if selected_priority:
+        filters.append("priority = ?")
+        values.append(selected_priority if selected_priority in {"low", "normal", "high", "urgent"} else "__invalid__")
+    categories = db.execute("SELECT DISTINCT category FROM complaints WHERE citizen_id = ? ORDER BY category", (g.user["id"],)).fetchall()
     where_clause = " AND ".join(filters)
     total = db.execute("SELECT COUNT(*) FROM complaints WHERE " + where_clause, values).fetchone()[0]
     per_page = 10
@@ -101,7 +110,8 @@ def complaint_list():
         values + [per_page, (page - 1) * per_page],
     ).fetchall()
     return render_template("citizen/complaints.html", complaints=complaints, search_term=search_term,
-                           selected_status=selected_status, page=page, page_count=page_count, total=total)
+                           selected_status=selected_status, selected_category=selected_category, selected_priority=selected_priority,
+                           categories=categories, page=page, page_count=page_count, total=total)
 
 
 @citizen.get("/complaints/<int:complaint_id>")
