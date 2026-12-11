@@ -1,0 +1,44 @@
+from app import create_app
+from app.database import get_db, init_db
+
+
+def test_supervisor_analytics_summarizes_complaints_and_feedback(tmp_path):
+    class TestConfig:
+        TESTING = True
+        SECRET_KEY = "test-secret"
+        DEBUG = False
+        DATABASE = str(tmp_path / "analytics.sqlite3")
+    app = create_app(TestConfig)
+    with app.app_context():
+        init_db()
+        db = get_db()
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Citizen', 'citizen@example.com', 'x', 'citizen')")
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Supervisor', 'supervisor@example.com', 'x', 'supervisor')")
+        db.execute("INSERT INTO complaints (citizen_id, title, category, description, status, priority) VALUES (1, 'Road issue', 'Road and potholes', 'Road is damaged near the bus stop.', 'resolved', 'urgent')")
+        db.execute("INSERT INTO feedback (complaint_id, citizen_id, rating, comment) VALUES (1, 1, 5, 'Good')")
+        db.commit()
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 2
+    response = client.get("/staff/analytics")
+    assert response.status_code == 200
+    assert b"Total complaints" in response.data
+    assert b"Average citizen rating" in response.data
+    assert b"Road and potholes" in response.data
+
+
+def test_citizen_cannot_access_analytics(tmp_path):
+    class TestConfig:
+        TESTING = True
+        SECRET_KEY = "test-secret"
+        DEBUG = False
+        DATABASE = str(tmp_path / "analytics-access.sqlite3")
+    app = create_app(TestConfig)
+    with app.app_context():
+        init_db()
+        get_db().execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Citizen', 'citizen@example.com', 'x', 'citizen')")
+        get_db().commit()
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+    assert client.get("/staff/analytics").status_code == 403

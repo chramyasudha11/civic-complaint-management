@@ -143,3 +143,21 @@ def update_complaint_priority(complaint_id):
     db.commit()
     flash("Complaint priority updated.", "success")
     return redirect(url_for("staff.assignment_board"))
+
+
+@staff.get("/staff/analytics")
+@roles_required("supervisor", "admin")
+def analytics():
+    db = get_db()
+    totals = db.execute(
+        """SELECT COUNT(*) AS total,
+                  SUM(CASE WHEN status IN ('submitted', 'under_review', 'in_progress') THEN 1 ELSE 0 END) AS open_count,
+                  SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END) AS resolved_count,
+                  SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_count,
+                  SUM(CASE WHEN priority = 'urgent' THEN 1 ELSE 0 END) AS urgent_count
+           FROM complaints"""
+    ).fetchone()
+    by_category = db.execute("SELECT category, COUNT(*) AS count FROM complaints GROUP BY category ORDER BY count DESC, category").fetchall()
+    by_status = db.execute("SELECT status, COUNT(*) AS count FROM complaints GROUP BY status ORDER BY count DESC, status").fetchall()
+    feedback = db.execute("SELECT ROUND(AVG(rating), 2) AS average_rating, COUNT(*) AS responses FROM feedback").fetchone()
+    return render_template("staff/analytics.html", totals=totals, by_category=by_category, by_status=by_status, feedback=feedback)
