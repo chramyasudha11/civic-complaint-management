@@ -34,7 +34,8 @@ CREATE TABLE IF NOT EXISTS complaints (
     priority TEXT NOT NULL DEFAULT 'normal',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    due_at TEXT
+    due_at TEXT,
+    escalated_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS complaint_history (

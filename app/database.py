@@ -29,6 +29,8 @@ def init_db():
     complaint_columns = {row["name"] for row in database.execute("PRAGMA table_info(complaints)")}
     if "due_at" not in complaint_columns:
         database.execute("ALTER TABLE complaints ADD COLUMN due_at TEXT")
+    if "escalated_at" not in complaint_columns:
+        database.execute("ALTER TABLE complaints ADD COLUMN escalated_at TEXT")
     database.commit()
 
 
