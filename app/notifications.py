@@ -8,6 +8,7 @@ notifications = Blueprint("notifications", __name__, url_prefix="/notifications"
 @notifications.get("/")
 @login_required
 def inbox():
+    search_term = request.args.get("q", "").strip()[:100]
     selected_state = request.args.get("state", "").strip()
     if selected_state not in {"unread", "read"}:
         selected_state = ""
@@ -17,6 +18,9 @@ def inbox():
         filters.append("n.is_read = 0")
     elif selected_state == "read":
         filters.append("n.is_read = 1")
+    if search_term:
+        filters.append("(n.message LIKE ? OR c.title LIKE ? OR CAST(n.complaint_id AS TEXT) = ?)")
+        values.extend([f"%{search_term}%", f"%{search_term}%", search_term.lstrip("#")])
     query = (
         """SELECT n.id, n.message, n.is_read, n.created_at, n.complaint_id, c.title AS complaint_title
            FROM notifications n LEFT JOIN complaints c ON c.id = n.complaint_id
@@ -24,7 +28,7 @@ def inbox():
     )
     items = get_db().execute(query, values).fetchall()
     unread_count = sum(1 for item in items if not item["is_read"])
-    return render_template("notifications/inbox.html", items=items, unread_count=unread_count, selected_state=selected_state)
+    return render_template("notifications/inbox.html", items=items, unread_count=unread_count, selected_state=selected_state, search_term=search_term)
 
 
 @notifications.post("/<int:notification_id>/read")
