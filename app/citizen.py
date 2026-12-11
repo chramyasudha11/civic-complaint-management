@@ -83,6 +83,17 @@ def complaint_list():
     selected_status = request.args.get("status", "").strip()
     selected_category = request.args.get("category", "").strip()
     selected_priority = request.args.get("priority", "").strip().lower()
+    date_from = request.args.get("date_from", "").strip()
+    date_to = request.args.get("date_to", "").strip()
+    for value in (date_from, date_to):
+        if value:
+            try:
+                datetime.strptime(value, "%Y-%m-%d")
+            except ValueError:
+                if value == date_from:
+                    date_from = ""
+                if value == date_to:
+                    date_to = ""
     filters = ["citizen_id = ?"]
     values = [g.user["id"]]
     if search_term:
@@ -97,6 +108,12 @@ def complaint_list():
     if selected_priority:
         filters.append("priority = ?")
         values.append(selected_priority if selected_priority in {"low", "normal", "high", "urgent"} else "__invalid__")
+    if date_from:
+        filters.append("date(created_at) >= date(?)")
+        values.append(date_from)
+    if date_to:
+        filters.append("date(created_at) <= date(?)")
+        values.append(date_to)
     categories = db.execute("SELECT DISTINCT category FROM complaints WHERE citizen_id = ? ORDER BY category", (g.user["id"],)).fetchall()
     where_clause = " AND ".join(filters)
     total = db.execute("SELECT COUNT(*) FROM complaints WHERE " + where_clause, values).fetchone()[0]
@@ -111,7 +128,8 @@ def complaint_list():
     ).fetchall()
     return render_template("citizen/complaints.html", complaints=complaints, search_term=search_term,
                            selected_status=selected_status, selected_category=selected_category, selected_priority=selected_priority,
-                           categories=categories, page=page, page_count=page_count, total=total)
+                           categories=categories, page=page, page_count=page_count, total=total,
+                           date_from=date_from, date_to=date_to)
 
 
 @citizen.get("/complaints/<int:complaint_id>")
