@@ -267,6 +267,17 @@ def analytics():
            GROUP BY d.id, d.name
            ORDER BY total_count DESC, department_name"""
     ).fetchall()
+    feedback_by_department = db.execute(
+        """SELECT COALESCE(d.name, 'Unassigned department') AS department_name,
+                  COUNT(f.id) AS response_count,
+                  ROUND(AVG(f.rating), 2) AS average_rating,
+                  SUM(CASE WHEN f.rating <= 2 THEN 1 ELSE 0 END) AS low_rating_count
+           FROM feedback f
+           JOIN complaints c ON c.id = f.complaint_id
+           LEFT JOIN departments d ON d.id = c.department_id
+           GROUP BY d.id, d.name
+           ORDER BY response_count DESC, department_name"""
+    ).fetchall()
     by_ward = db.execute(
         """SELECT COALESCE(w.name, 'Unassigned ward') AS ward_name,
                   COUNT(c.id) AS total_count,
@@ -277,7 +288,7 @@ def analytics():
            ORDER BY total_count DESC, ward_name"""
     ).fetchall()
     return render_template("staff/analytics.html", totals=totals, by_category=by_category,
-                           by_status=by_status, feedback=feedback, by_ward=by_ward, by_department=by_department, monthly_trends=monthly_trends, sla_metrics=sla_metrics)
+                           by_status=by_status, feedback=feedback, by_ward=by_ward, by_department=by_department, monthly_trends=monthly_trends, sla_metrics=sla_metrics, feedback_by_department=feedback_by_department)
 
 
 @staff.get("/staff/reports/feedback.csv")
