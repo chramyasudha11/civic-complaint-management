@@ -118,3 +118,28 @@ def assign_complaint(complaint_id):
     db.commit()
     flash("Complaint assigned successfully.", "success")
     return redirect(url_for("staff.assignment_board"))
+
+
+@staff.post("/staff/complaints/<int:complaint_id>/priority")
+@roles_required("supervisor", "admin")
+def update_complaint_priority(complaint_id):
+    db = get_db()
+    complaint = db.execute("SELECT id, citizen_id, status FROM complaints WHERE id = ?", (complaint_id,)).fetchone()
+    if complaint is None:
+        return "Complaint not found.", 404
+    priority = request.form.get("priority", "").strip().lower()
+    if priority not in {"low", "normal", "high", "urgent"}:
+        flash("Choose a valid priority level.", "error")
+        return redirect(url_for("staff.assignment_board"))
+    db.execute("UPDATE complaints SET priority = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (priority, complaint_id))
+    db.execute(
+        "INSERT INTO complaint_history (complaint_id, actor_id, old_status, new_status, note) VALUES (?, ?, ?, ?, ?)",
+        (complaint_id, g.user["id"], complaint["status"], complaint["status"], "Priority changed to " + priority),
+    )
+    db.execute(
+        "INSERT INTO notifications (user_id, complaint_id, message) VALUES (?, ?, ?)",
+        (complaint["citizen_id"], complaint_id, "The priority of your complaint was changed to " + priority + "."),
+    )
+    db.commit()
+    flash("Complaint priority updated.", "success")
+    return redirect(url_for("staff.assignment_board"))
