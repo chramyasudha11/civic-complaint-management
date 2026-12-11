@@ -5,5 +5,13 @@ body { margin: 0; }
 .hero h1 { max-width: 760px; margin: 0; font-size: clamp(2.4rem, 6vw, 4.5rem); line-height: 1.08; }
 .hero p { max-width: 650px; line-height: 1.7; }
 .eyebrow { color: #2457a7; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
-.button { display: inline-block; padding: .85rem 1.2rem; border-radius: .6rem; color: white; background: #2457a7; text-decoration: none; font-weight: 700; }
+.button { display: inline-block; padding: .85rem 1.2rem; border: 0; border-radius: .6rem; color: white; background: #2457a7; text-decoration: none; font: inherit; font-weight: 700; cursor: pointer; }
+.button.secondary { background: #52657f; }
 .content { max-width: 900px; margin: auto; padding: 3rem 1.5rem; }
+.form-card { width: min(100% - 2rem, 480px); margin: 5vh auto; padding: 2rem; background: white; border: 1px solid #dce5f0; border-radius: 1rem; box-shadow: 0 1rem 3rem #172b4d12; }
+.form-card form { display: grid; gap: 1rem; margin-top: 1.5rem; }
+.form-card label { display: grid; gap: .4rem; font-weight: 600; }
+.form-card input { width: 100%; padding: .8rem; border: 1px solid #cbd6e5; border-radius: .5rem; font: inherit; }
+.notice { padding: .75rem; border-radius: .5rem; background: #eef3fa; }
+.notice.error { color: #8d2020; background: #fff0f0; }
+.notice.success { color: #17633b; background: #eaf8f0; }
