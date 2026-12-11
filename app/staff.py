@@ -383,10 +383,12 @@ def workload():
         ).fetchall()
     else:
         rows = db.execute(
-            """SELECT u.id, u.full_name, COUNT(c.id) AS active_count,
-                      SUM(CASE WHEN c.priority = 'urgent' THEN 1 ELSE 0 END) AS urgent_count
+            """SELECT u.id, u.full_name,
+                      SUM(CASE WHEN c.status NOT IN ('resolved', 'rejected') THEN 1 ELSE 0 END) AS active_count,
+                      SUM(CASE WHEN c.status NOT IN ('resolved', 'rejected') AND c.priority = 'urgent' THEN 1 ELSE 0 END) AS urgent_count,
+                      SUM(CASE WHEN c.status = 'resolved' THEN 1 ELSE 0 END) AS resolved_count,
+                      ROUND(AVG(CASE WHEN c.status = 'resolved' THEN (julianday(c.updated_at) - julianday(c.created_at)) * 24 END), 1) AS average_resolution_hours
                FROM users u LEFT JOIN complaints c ON c.assigned_to = u.id
-                 AND c.status NOT IN ('resolved', 'rejected')
                WHERE u.role = 'employee' GROUP BY u.id, u.full_name ORDER BY active_count DESC, u.full_name"""
         ).fetchall()
     return render_template("staff/workload.html", employees=rows)
