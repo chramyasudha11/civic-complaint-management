@@ -21,3 +21,7 @@ A Flask and SQLite web application for citizens to submit and track civic compla
 5. Run automated tests with pytest.
 
 The database schema is stored in app/schema.sql; SQLite foreign-key enforcement is enabled for each connection.
+
+## Continuous integration
+
+GitHub Actions runs the automated test suite on pushes to main and on pull requests targeting main. The workflow checks Python 3.11 and 3.12, compiles the application modules, installs the pinned project requirements, and runs pytest.
