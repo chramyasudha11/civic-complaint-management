@@ -14,12 +14,14 @@ def create_app(config_class=Config):
     from app.admin import admin
     from app.notifications import notifications
     from app.attachments import attachments
+    from app.profile import profile
     app.register_blueprint(auth)
     app.register_blueprint(citizen)
     app.register_blueprint(staff)
     app.register_blueprint(admin)
     app.register_blueprint(notifications)
     app.register_blueprint(attachments)
+    app.register_blueprint(profile)
 
     @app.get("/")
     def index():
