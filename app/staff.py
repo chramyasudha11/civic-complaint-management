@@ -115,7 +115,7 @@ def assignment_board():
 @roles_required("supervisor", "admin")
 def assign_complaint(complaint_id):
     db = get_db()
-    complaint = db.execute("SELECT id, status FROM complaints WHERE id = ?", (complaint_id,)).fetchone()
+    complaint = db.execute("SELECT id, citizen_id, assigned_to, status FROM complaints WHERE id = ?", (complaint_id,)).fetchone()
     employee_id = request.form.get("employee_id", "").strip()
     employee = db.execute("SELECT id FROM users WHERE id = ? AND role = 'employee'", (employee_id,)).fetchone()
     if complaint is None:
@@ -123,14 +123,30 @@ def assign_complaint(complaint_id):
     if employee is None:
         flash("Choose an active employee account.", "error")
         return redirect(url_for("staff.assignment_board"))
+    previous_employee_id = complaint["assigned_to"]
+    if previous_employee_id == employee["id"]:
+        flash("This complaint is already assigned to that employee.", "info")
+        return redirect(url_for("staff.assignment_board"))
     db.execute("UPDATE complaints SET assigned_to = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (employee["id"], complaint_id))
+    assignment_note = "Complaint assigned to employee #" + str(employee["id"])
+    if previous_employee_id is not None:
+        assignment_note = "Complaint reassigned from employee #" + str(previous_employee_id) + " to employee #" + str(employee["id"])
     db.execute(
         "INSERT INTO complaint_history (complaint_id, actor_id, old_status, new_status, note) VALUES (?, ?, ?, ?, ?)",
-        (complaint_id, g.user["id"], complaint["status"], complaint["status"], "Complaint assigned to employee #" + str(employee["id"])),
+        (complaint_id, g.user["id"], complaint["status"], complaint["status"], assignment_note),
     )
     db.execute(
         "INSERT INTO notifications (user_id, complaint_id, message) VALUES (?, ?, ?)",
         (employee["id"], complaint_id, "A civic complaint has been assigned to you."),
+    )
+    if previous_employee_id is not None:
+        db.execute(
+            "INSERT INTO notifications (user_id, complaint_id, message) VALUES (?, ?, ?)",
+            (previous_employee_id, complaint_id, "A civic complaint previously assigned to you has been reassigned."),
+        )
+    db.execute(
+        "INSERT INTO notifications (user_id, complaint_id, message) VALUES (?, ?, ?)",
+        (complaint["citizen_id"], complaint_id, "A municipal employee has been assigned to your complaint."),
     )
     db.commit()
     flash("Complaint assigned successfully.", "success")
