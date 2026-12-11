@@ -40,6 +40,8 @@ def complaint_queue():
     selected_status = request.args.get("status", "").strip()
     selected_category = request.args.get("category", "").strip()
     selected_ward = request.args.get("ward_id", "").strip()
+    selected_priority = request.args.get("priority", "").strip().lower()
+    selected_department = request.args.get("department_id", "").strip()
     if search_term:
         filters.append("(c.title LIKE ? OR c.description LIKE ? OR CAST(c.id AS TEXT) = ?)")
         values.extend([f"%{search_term}%", f"%{search_term}%", search_term.lstrip("#")])
@@ -52,20 +54,29 @@ def complaint_queue():
     if selected_ward:
         filters.append("c.ward_id = ?")
         values.append(int(selected_ward) if selected_ward.isdigit() else -1)
+    if selected_priority:
+        filters.append("c.priority = ?")
+        values.append(selected_priority if selected_priority in {"low", "normal", "high", "urgent"} else "__invalid__")
+    if selected_department:
+        filters.append("c.department_id = ?")
+        values.append(int(selected_department) if selected_department.isdigit() else -1)
     where_clause = " WHERE " + " AND ".join(filters) if filters else ""
     complaints = db.execute(
         """SELECT c.id, c.title, c.category, c.status, c.priority, c.created_at,
-                  u.full_name AS citizen_name, w.name AS ward_name
+                  u.full_name AS citizen_name, w.name AS ward_name, d.name AS department_name
            FROM complaints c JOIN users u ON u.id = c.citizen_id
-           LEFT JOIN wards w ON w.id = c.ward_id""" + where_clause +
+           LEFT JOIN wards w ON w.id = c.ward_id
+           LEFT JOIN departments d ON d.id = c.department_id""" + where_clause +
         " ORDER BY c.created_at DESC, c.id DESC", values
     ).fetchall()
     categories = db.execute("SELECT DISTINCT category FROM complaints ORDER BY category").fetchall()
     wards = db.execute("SELECT id, name FROM wards ORDER BY name").fetchall()
+    departments = db.execute("SELECT id, name FROM departments ORDER BY name").fetchall()
     return render_template("staff/complaints.html", complaints=complaints, transitions=ALLOWED_TRANSITIONS,
                            search_term=search_term, selected_status=selected_status,
                            selected_category=selected_category, categories=categories,
-                           selected_ward=selected_ward, wards=wards)
+                           selected_ward=selected_ward, wards=wards, selected_priority=selected_priority,
+                           selected_department=selected_department, departments=departments)
 
 
 @staff.post("/staff/complaints/<int:complaint_id>/status")
