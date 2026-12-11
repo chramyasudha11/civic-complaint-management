@@ -203,6 +203,16 @@ def analytics():
                   SUM(CASE WHEN priority = 'urgent' THEN 1 ELSE 0 END) AS urgent_count
            FROM complaints"""
     ).fetchone()
+    sla_metrics = db.execute(
+        """SELECT
+             SUM(CASE WHEN due_at IS NOT NULL AND julianday(due_at) < julianday('now')
+                       AND status NOT IN ('resolved', 'rejected') THEN 1 ELSE 0 END) AS overdue_open,
+             SUM(CASE WHEN due_at IS NOT NULL AND status = 'resolved'
+                       AND julianday(updated_at) > julianday(due_at) THEN 1 ELSE 0 END) AS resolved_after_due,
+             ROUND(AVG(CASE WHEN status = 'resolved'
+                       THEN (julianday(updated_at) - julianday(created_at)) * 24 END), 1) AS average_resolution_hours
+           FROM complaints"""
+    ).fetchone()
     by_category = db.execute("SELECT category, COUNT(*) AS count FROM complaints GROUP BY category ORDER BY count DESC, category").fetchall()
     by_status = db.execute("SELECT status, COUNT(*) AS count FROM complaints GROUP BY status ORDER BY count DESC, status").fetchall()
     feedback = db.execute("SELECT ROUND(AVG(rating), 2) AS average_rating, COUNT(*) AS responses FROM feedback").fetchone()
@@ -241,7 +251,7 @@ def analytics():
            ORDER BY total_count DESC, ward_name"""
     ).fetchall()
     return render_template("staff/analytics.html", totals=totals, by_category=by_category,
-                           by_status=by_status, feedback=feedback, by_ward=by_ward, by_department=by_department, monthly_trends=monthly_trends)
+                           by_status=by_status, feedback=feedback, by_ward=by_ward, by_department=by_department, monthly_trends=monthly_trends, sla_metrics=sla_metrics)
 
 
 @staff.get("/staff/reports/complaints.csv")

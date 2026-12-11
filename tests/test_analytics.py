@@ -17,6 +17,7 @@ def test_supervisor_analytics_summarizes_complaints_and_feedback(tmp_path):
         db.execute("INSERT INTO wards (name, area) VALUES ('Central Ward', 'City centre')")
         db.execute("INSERT INTO departments (name, description) VALUES ('Public Works', 'Road and infrastructure services')")
         db.execute("INSERT INTO complaints (citizen_id, department_id, ward_id, title, category, description, status, priority) VALUES (1, 1, 1, 'Road issue', 'Road and potholes', 'Road is damaged near the bus stop.', 'resolved', 'urgent')")
+        db.execute("UPDATE complaints SET due_at = '2000-01-01 00:00:00', updated_at = '2000-01-02 00:00:00' WHERE id = 1")
         db.execute("INSERT INTO feedback (complaint_id, citizen_id, rating, comment) VALUES (1, 1, 5, 'Good')")
         db.commit()
     client = app.test_client()
@@ -32,6 +33,9 @@ def test_supervisor_analytics_summarizes_complaints_and_feedback(tmp_path):
     assert b"Public Works" in response.data
     assert b"100.0%" in response.data
     assert b"Monthly complaint trends" in response.data
+    assert b"Overdue open complaints" in response.data
+    assert b"Resolved after target" in response.data
+    assert b"Average resolution time" in response.data
     assert b"Submitted" in response.data
     assert b"Central Ward" in response.data
     assert b"<td>1</td>" in response.data
