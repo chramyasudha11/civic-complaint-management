@@ -1,14 +1,27 @@
-from datetime import datetime, timedelta
 import sqlite3
+from datetime import datetime, timedelta
 
 from app import create_app
 from app.database import get_db, init_db
 
 
-def test_database_migration_adds_due_date_column(tmp_path):
+def test_database_migration_adds_sla_columns_to_existing_complaints(tmp_path):
     database_path = str(tmp_path / "migration.sqlite3")
     connection = sqlite3.connect(database_path)
-    connection.execute("CREATE TABLE complaints (id INTEGER PRIMARY KEY, title TEXT, updated_at TEXT)")
+    connection.execute("""CREATE TABLE complaints (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        citizen_id INTEGER NOT NULL,
+        department_id INTEGER,
+        ward_id INTEGER,
+        assigned_to INTEGER,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL,
+        description TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'submitted',
+        priority TEXT NOT NULL DEFAULT 'normal',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )""")
     connection.commit()
     connection.close()
     class TestConfig:
@@ -20,7 +33,7 @@ def test_database_migration_adds_due_date_column(tmp_path):
     with app.app_context():
         init_db()
         columns = {row["name"] for row in get_db().execute("PRAGMA table_info(complaints)")}
-    assert "due_at" in columns
+    assert {"due_at", "escalated_at"} <= columns
 
 
 def test_new_complaint_receives_configured_sla_deadline(tmp_path):

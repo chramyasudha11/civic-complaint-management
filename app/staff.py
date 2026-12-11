@@ -234,7 +234,7 @@ def overdue_complaints():
                   citizen.full_name AS citizen_name, employee.full_name AS employee_name
            FROM complaints c JOIN users citizen ON citizen.id = c.citizen_id
            LEFT JOIN users employee ON employee.id = c.assigned_to
-           WHERE c.due_at IS NOT NULL AND c.due_at < CURRENT_TIMESTAMP
+           WHERE c.due_at IS NOT NULL AND julianday(c.due_at) < julianday('now')
              AND c.status NOT IN ('resolved', 'rejected')
            ORDER BY c.due_at ASC"""
     ).fetchall()
