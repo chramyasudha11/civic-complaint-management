@@ -133,7 +133,7 @@ def assign_complaint(complaint_id):
 @roles_required("supervisor", "admin")
 def update_complaint_priority(complaint_id):
     db = get_db()
-    complaint = db.execute("SELECT id, citizen_id, status FROM complaints WHERE id = ?", (complaint_id,)).fetchone()
+    complaint = db.execute("SELECT id, citizen_id, assigned_to, status FROM complaints WHERE id = ?", (complaint_id,)).fetchone()
     if complaint is None:
         return "Complaint not found.", 404
     priority = request.form.get("priority", "").strip().lower()
@@ -149,6 +149,11 @@ def update_complaint_priority(complaint_id):
         "INSERT INTO notifications (user_id, complaint_id, message) VALUES (?, ?, ?)",
         (complaint["citizen_id"], complaint_id, "The priority of your complaint was changed to " + priority + "."),
     )
+    if complaint["assigned_to"] is not None:
+        db.execute(
+            "INSERT INTO notifications (user_id, complaint_id, message) VALUES (?, ?, ?)",
+            (complaint["assigned_to"], complaint_id, "The priority of your assigned complaint changed to " + priority + "."),
+        )
     db.commit()
     flash("Complaint priority updated.", "success")
     return redirect(url_for("staff.assignment_board"))
