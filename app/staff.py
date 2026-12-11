@@ -224,3 +224,45 @@ def route_complaint_department(complaint_id):
     db.commit()
     flash("Complaint routed to department.", "success")
     return redirect(url_for("staff.department_routing"))
+
+
+@staff.get("/staff/overdue")
+@roles_required("supervisor", "admin")
+def overdue_complaints():
+    complaints = get_db().execute(
+        """SELECT c.id, c.title, c.status, c.priority, c.due_at, c.escalated_at,
+                  citizen.full_name AS citizen_name, employee.full_name AS employee_name
+           FROM complaints c JOIN users citizen ON citizen.id = c.citizen_id
+           LEFT JOIN users employee ON employee.id = c.assigned_to
+           WHERE c.due_at IS NOT NULL AND c.due_at < CURRENT_TIMESTAMP
+             AND c.status NOT IN ('resolved', 'rejected')
+           ORDER BY c.due_at ASC"""
+    ).fetchall()
+    return render_template("staff/overdue.html", complaints=complaints)
+
+
+@staff.post("/staff/complaints/<int:complaint_id>/escalate")
+@roles_required("supervisor", "admin")
+def escalate_complaint(complaint_id):
+    db = get_db()
+    complaint = db.execute("SELECT id, citizen_id, status, escalated_at FROM complaints WHERE id = ?", (complaint_id,)).fetchone()
+    if complaint is None:
+        return "Complaint not found.", 404
+    if complaint["status"] in {"resolved", "rejected"}:
+        flash("Closed complaints cannot be escalated.", "error")
+        return redirect(url_for("staff.overdue_complaints"))
+    if complaint["escalated_at"]:
+        flash("This complaint has already been escalated.", "warning")
+        return redirect(url_for("staff.overdue_complaints"))
+    db.execute("UPDATE complaints SET priority = 'urgent', escalated_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (complaint_id,))
+    db.execute("INSERT INTO complaint_history (complaint_id, actor_id, old_status, new_status, note) VALUES (?, ?, ?, ?, ?)",
+               (complaint_id, g.user["id"], complaint["status"], complaint["status"], "SLA escalation: complaint marked urgent"))
+    managers = db.execute("SELECT id FROM users WHERE role IN ('supervisor', 'admin')").fetchall()
+    for manager in managers:
+        db.execute("INSERT INTO notifications (user_id, complaint_id, message) VALUES (?, ?, ?)",
+                   (manager["id"], complaint_id, "An overdue civic complaint has been escalated."))
+    db.execute("INSERT INTO notifications (user_id, complaint_id, message) VALUES (?, ?, ?)",
+               (complaint["citizen_id"], complaint_id, "Your complaint has been escalated for urgent attention."))
+    db.commit()
+    flash("Complaint escalated and marked urgent.", "success")
+    return redirect(url_for("staff.overdue_complaints"))
