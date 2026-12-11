@@ -59,7 +59,7 @@ def new_complaint():
         if error is None:
             cursor = db.execute(
                 "INSERT INTO complaints (citizen_id, ward_id, title, category, description, due_at) VALUES (?, ?, ?, ?, ?, ?)",
-                (g.user["id"], ward_id, title, category, description, (datetime.utcnow() + timedelta(hours=current_app.config["COMPLAINT_SLA_HOURS"])).isoformat(timespec="seconds")),
+                (g.user["id"], ward_id, title, category, description, (datetime.utcnow() + timedelta(hours=current_app.config.get("COMPLAINT_SLA_HOURS", 72))).isoformat(timespec="seconds")),
             )
             complaint_id = cursor.lastrowid
             db.execute(
@@ -90,11 +90,18 @@ def complaint_list():
         filters.append("status = ?")
         values.append(selected_status)
     where_clause = " AND ".join(filters)
+    total = db.execute("SELECT COUNT(*) FROM complaints WHERE " + where_clause, values).fetchone()[0]
+    per_page = 10
+    page_count = max((total + per_page - 1) // per_page, 1)
+    page = max(request.args.get("page", 1, type=int) or 1, 1)
+    page = min(page, page_count)
     complaints = db.execute(
-        "SELECT id, title, category, status, priority, created_at FROM complaints WHERE " + where_clause + " ORDER BY created_at DESC, id DESC",
-        values,
+        "SELECT id, title, category, status, priority, created_at FROM complaints WHERE " + where_clause +
+        " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+        values + [per_page, (page - 1) * per_page],
     ).fetchall()
-    return render_template("citizen/complaints.html", complaints=complaints, search_term=search_term, selected_status=selected_status)
+    return render_template("citizen/complaints.html", complaints=complaints, search_term=search_term,
+                           selected_status=selected_status, page=page, page_count=page_count, total=total)
 
 
 @citizen.get("/complaints/<int:complaint_id>")
