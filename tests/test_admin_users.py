@@ -43,3 +43,46 @@ def test_admin_cannot_create_privileged_admin_through_staff_form(tmp_path):
     assert b"Choose employee or supervisor" in response.data
     with app.app_context():
         assert get_db().execute("SELECT COUNT(*) FROM users WHERE email = 'other@example.com'").fetchone()[0] == 0
+
+
+def test_admin_can_search_staff_by_name_and_filter_by_role(tmp_path):
+    class TestConfig:
+        TESTING = True
+        SECRET_KEY = "test-secret"
+        DEBUG = False
+        DATABASE = str(tmp_path / "staff-search.sqlite3")
+    app = create_app(TestConfig)
+    with app.app_context():
+        init_db()
+        db = get_db()
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Admin', 'admin@example.com', 'x', 'admin')")
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Alice Employee', 'alice@example.com', 'x', 'employee')")
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Bob Supervisor', 'bob@example.com', 'x', 'supervisor')")
+        db.commit()
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+    response = client.get("/admin/users?q=alice&role=employee")
+    assert b"Alice Employee" in response.data
+    assert b"Bob Supervisor" not in response.data
+    assert b"admin@example.com" not in response.data
+
+
+def test_admin_staff_directory_excludes_citizen_accounts(tmp_path):
+    class TestConfig:
+        TESTING = True
+        SECRET_KEY = "test-secret"
+        DEBUG = False
+        DATABASE = str(tmp_path / "staff-directory-roles.sqlite3")
+    app = create_app(TestConfig)
+    with app.app_context():
+        init_db()
+        db = get_db()
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Admin', 'admin@example.com', 'x', 'admin')")
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Citizen', 'citizen@example.com', 'x', 'citizen')")
+        db.commit()
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+    response = client.get("/admin/users")
+    assert b"citizen@example.com" not in response.data

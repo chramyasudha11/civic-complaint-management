@@ -112,5 +112,15 @@ def manage_users():
             else:
                 flash("Staff account created.", "success")
                 return redirect(url_for("admin.manage_users"))
-    users = db.execute("SELECT id, full_name, email, role, created_at FROM users ORDER BY role, full_name").fetchall()
-    return render_template("staff/users.html", users=users)
+    search_term = request.args.get("q", "").strip()[:100]
+    selected_role = request.args.get("role", "").strip()
+    filters = ["role IN ('employee', 'supervisor')"]
+    values = []
+    if search_term:
+        filters.append("(full_name LIKE ? OR email LIKE ?)")
+        values.extend([f"%{search_term}%", f"%{search_term}%"])
+    if selected_role in {"employee", "supervisor"}:
+        filters.append("role = ?")
+        values.append(selected_role)
+    users = db.execute("SELECT id, full_name, email, role, created_at FROM users WHERE " + " AND ".join(filters) + " ORDER BY role, full_name", values).fetchall()
+    return render_template("staff/users.html", users=users, search_term=search_term, selected_role=selected_role)
