@@ -84,6 +84,33 @@ def delete_ward(ward_id):
     return redirect(url_for("admin.configuration"))
 
 
+@admin.post("/users/<int:user_id>/update")
+@roles_required("admin")
+def update_staff_user(user_id):
+    db = get_db()
+    user = db.execute("SELECT id, role FROM users WHERE id = ?", (user_id,)).fetchone()
+    if user is None or user["role"] not in {"employee", "supervisor"}:
+        flash("Only existing employee or supervisor accounts can be edited here.", "error")
+        return redirect(url_for("admin.manage_users"))
+    full_name = request.form.get("full_name", "").strip()
+    email = request.form.get("email", "").strip().lower()
+    if not full_name or len(full_name) > 100:
+        flash("Name must contain 1 to 100 characters.", "error")
+    elif "@" not in email or "." not in email.rsplit("@", 1)[-1]:
+        flash("Enter a valid email address.", "error")
+    else:
+        try:
+            db.execute("UPDATE users SET full_name = ?, email = ? WHERE id = ? AND role IN ('employee', 'supervisor')",
+                       (full_name, email, user_id))
+            db.commit()
+        except sqlite3.IntegrityError:
+            db.rollback()
+            flash("Another account already uses that email address.", "error")
+        else:
+            flash("Staff account details updated.", "success")
+    return redirect(url_for("admin.manage_users"))
+
+
 @admin.route("/users", methods=("GET", "POST"))
 @roles_required("admin")
 def manage_users():
