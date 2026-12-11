@@ -174,7 +174,17 @@ def analytics():
     by_category = db.execute("SELECT category, COUNT(*) AS count FROM complaints GROUP BY category ORDER BY count DESC, category").fetchall()
     by_status = db.execute("SELECT status, COUNT(*) AS count FROM complaints GROUP BY status ORDER BY count DESC, status").fetchall()
     feedback = db.execute("SELECT ROUND(AVG(rating), 2) AS average_rating, COUNT(*) AS responses FROM feedback").fetchone()
-    return render_template("staff/analytics.html", totals=totals, by_category=by_category, by_status=by_status, feedback=feedback)
+    by_ward = db.execute(
+        """SELECT COALESCE(w.name, 'Unassigned ward') AS ward_name,
+                  COUNT(c.id) AS total_count,
+                  SUM(CASE WHEN c.status IN ('submitted', 'under_review', 'in_progress') THEN 1 ELSE 0 END) AS open_count,
+                  SUM(CASE WHEN c.status = 'resolved' THEN 1 ELSE 0 END) AS resolved_count
+           FROM complaints c LEFT JOIN wards w ON w.id = c.ward_id
+           GROUP BY w.id, w.name
+           ORDER BY total_count DESC, ward_name"""
+    ).fetchall()
+    return render_template("staff/analytics.html", totals=totals, by_category=by_category,
+                           by_status=by_status, feedback=feedback, by_ward=by_ward)
 
 
 @staff.get("/staff/reports/complaints.csv")
