@@ -48,6 +48,17 @@ def inbox():
     )
 
 
+def _inbox_context():
+    selected_state = request.args.get("state", "").strip()
+    if selected_state not in {"unread", "read"}:
+        selected_state = ""
+    return {
+        "page": max(request.args.get("page", 1, type=int) or 1, 1),
+        "q": request.args.get("q", "").strip()[:100],
+        "state": selected_state,
+    }
+
+
 @notifications.post("/<int:notification_id>/read")
 @login_required
 def mark_read(notification_id):
@@ -61,7 +72,7 @@ def mark_read(notification_id):
         flash("Notification marked as read.", "success")
     else:
         flash("Notification not found.", "error")
-    return redirect(url_for("notifications.inbox"))
+    return redirect(url_for("notifications.inbox", **_inbox_context()))
 
 
 @notifications.post("/read-all")
@@ -71,4 +82,4 @@ def mark_all_read():
     cursor = db.execute("UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0", (g.user["id"],))
     db.commit()
     flash(str(cursor.rowcount) + " notification(s) marked as read.", "success")
-    return redirect(url_for("notifications.inbox"))
+    return redirect(url_for("notifications.inbox", **_inbox_context()))
