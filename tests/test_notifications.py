@@ -95,7 +95,7 @@ def test_notification_inbox_paginates_and_keeps_search_filters(tmp_path):
 
     first_page = client.get("/notifications/?q=Road&state=unread")
     assert b"Road update 12" in first_page.data
-    assert b"Road update 03" not in first_page.data
+    assert b"Road update 02" not in first_page.data
     assert b"Showing 10 of 12 notifications" in first_page.data
     assert b"page=2" in first_page.data
     second_page = client.get("/notifications/?q=Road&state=unread&page=2")
