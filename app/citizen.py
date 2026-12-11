@@ -13,7 +13,18 @@ CATEGORIES = ("Road and potholes", "Water supply", "Drainage", "Street lighting"
 def dashboard():
     if g.user["role"] != "citizen":
         return "This dashboard is for citizens only.", 403
-    return render_template("citizen/dashboard.html", user=g.user)
+    db = get_db()
+    summary = db.execute(
+        """SELECT COUNT(*) AS total,
+                  SUM(CASE WHEN status IN ('submitted', 'under_review', 'in_progress') THEN 1 ELSE 0 END) AS active,
+                  SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END) AS resolved
+           FROM complaints WHERE citizen_id = ?""", (g.user["id"],)
+    ).fetchone()
+    recent = db.execute(
+        "SELECT id, title, status, created_at FROM complaints WHERE citizen_id = ? ORDER BY created_at DESC, id DESC LIMIT 5",
+        (g.user["id"],),
+    ).fetchall()
+    return render_template("citizen/dashboard.html", user=g.user, summary=summary, recent=recent)
 
 
 @citizen.route("/complaints/new", methods=("GET", "POST"))

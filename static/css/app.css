@@ -45,3 +45,6 @@ th, td { padding: .85rem; border-bottom: 1px solid #e7edf5; vertical-align: top;
 
 .pagination { display: flex; justify-content: space-between; gap: 1rem; margin: 1rem 0; }
 .pagination a { padding: .6rem .9rem; border: 1px solid #cbd6e5; border-radius: .5rem; background: white; text-decoration: none; }
+
+.recent-list { list-style: none; padding: 0; background: white; border: 1px solid #dce5f0; border-radius: .75rem; }
+.recent-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .85rem 1rem; border-bottom: 1px solid #e7edf5; }
