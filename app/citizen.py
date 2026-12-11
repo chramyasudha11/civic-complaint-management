@@ -58,3 +58,40 @@ def new_complaint():
             return redirect(url_for("citizen.complaint_detail", complaint_id=complaint_id))
         flash(error, "error")
     return render_template("citizen/new_complaint.html", categories=CATEGORIES, wards=wards)
+
+
+@citizen.get("/complaints")
+@login_required
+def complaint_list():
+    if g.user["role"] != "citizen":
+        return "Citizen access required.", 403
+    complaints = get_db().execute(
+        "SELECT id, title, category, status, priority, created_at FROM complaints WHERE citizen_id = ? ORDER BY created_at DESC, id DESC",
+        (g.user["id"],),
+    ).fetchall()
+    return render_template("citizen/complaints.html", complaints=complaints)
+
+
+@citizen.get("/complaints/<int:complaint_id>")
+@login_required
+def complaint_detail(complaint_id):
+    if g.user["role"] != "citizen":
+        return "Citizen access required.", 403
+    db = get_db()
+    complaint = db.execute(
+        """SELECT c.*, w.name AS ward_name, d.name AS department_name
+           FROM complaints c LEFT JOIN wards w ON w.id = c.ward_id
+           LEFT JOIN departments d ON d.id = c.department_id
+           WHERE c.id = ? AND c.citizen_id = ?""",
+        (complaint_id, g.user["id"]),
+    ).fetchone()
+    if complaint is None:
+        from flask import abort
+        abort(404)
+    history = db.execute(
+        """SELECT h.new_status, h.note, h.created_at, u.full_name AS actor_name
+           FROM complaint_history h LEFT JOIN users u ON u.id = h.actor_id
+           WHERE h.complaint_id = ? ORDER BY h.created_at DESC, h.id DESC""",
+        (complaint_id,),
+    ).fetchall()
+    return render_template("citizen/complaint_detail.html", complaint=complaint, history=history)
