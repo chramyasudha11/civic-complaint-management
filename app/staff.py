@@ -189,3 +189,38 @@ def export_complaints():
     response.headers["Content-Type"] = "text/csv; charset=utf-8"
     response.headers["Content-Disposition"] = "attachment; filename=civic-complaints-report.csv"
     return response
+
+
+@staff.get("/staff/department-routing")
+@roles_required("supervisor", "admin")
+def department_routing():
+    db = get_db()
+    departments = db.execute("SELECT id, name FROM departments ORDER BY name").fetchall()
+    complaints = db.execute(
+        """SELECT c.id, c.title, c.status, d.name AS department_name
+           FROM complaints c LEFT JOIN departments d ON d.id = c.department_id
+           WHERE c.status NOT IN ('resolved', 'rejected') ORDER BY c.created_at DESC"""
+    ).fetchall()
+    return render_template("staff/department_routing.html", departments=departments, complaints=complaints)
+
+
+@staff.post("/staff/complaints/<int:complaint_id>/department")
+@roles_required("supervisor", "admin")
+def route_complaint_department(complaint_id):
+    db = get_db()
+    complaint = db.execute("SELECT id, citizen_id, status FROM complaints WHERE id = ?", (complaint_id,)).fetchone()
+    if complaint is None:
+        return "Complaint not found.", 404
+    department_id = request.form.get("department_id", "").strip()
+    department = db.execute("SELECT id, name FROM departments WHERE id = ?", (department_id,)).fetchone()
+    if department is None:
+        flash("Choose a valid department.", "error")
+        return redirect(url_for("staff.department_routing"))
+    db.execute("UPDATE complaints SET department_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (department["id"], complaint_id))
+    db.execute("INSERT INTO complaint_history (complaint_id, actor_id, old_status, new_status, note) VALUES (?, ?, ?, ?, ?)",
+               (complaint_id, g.user["id"], complaint["status"], complaint["status"], "Routed to department: " + department["name"]))
+    db.execute("INSERT INTO notifications (user_id, complaint_id, message) VALUES (?, ?, ?)",
+               (complaint["citizen_id"], complaint_id, "Your complaint was routed to " + department["name"] + "."))
+    db.commit()
+    flash("Complaint routed to department.", "success")
+    return redirect(url_for("staff.department_routing"))
