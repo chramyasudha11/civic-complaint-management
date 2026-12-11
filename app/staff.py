@@ -266,3 +266,26 @@ def escalate_complaint(complaint_id):
     db.commit()
     flash("Complaint escalated and marked urgent.", "success")
     return redirect(url_for("staff.overdue_complaints"))
+
+
+@staff.get("/staff/workload")
+@roles_required("employee", "supervisor", "admin")
+def workload():
+    db = get_db()
+    if g.user["role"] == "employee":
+        rows = db.execute(
+            """SELECT u.id, u.full_name, COUNT(c.id) AS active_count,
+                      SUM(CASE WHEN c.priority = 'urgent' THEN 1 ELSE 0 END) AS urgent_count
+               FROM users u LEFT JOIN complaints c ON c.assigned_to = u.id
+                 AND c.status NOT IN ('resolved', 'rejected')
+               WHERE u.id = ? GROUP BY u.id, u.full_name""", (g.user["id"],)
+        ).fetchall()
+    else:
+        rows = db.execute(
+            """SELECT u.id, u.full_name, COUNT(c.id) AS active_count,
+                      SUM(CASE WHEN c.priority = 'urgent' THEN 1 ELSE 0 END) AS urgent_count
+               FROM users u LEFT JOIN complaints c ON c.assigned_to = u.id
+                 AND c.status NOT IN ('resolved', 'rejected')
+               WHERE u.role = 'employee' GROUP BY u.id, u.full_name ORDER BY active_count DESC, u.full_name"""
+        ).fetchall()
+    return render_template("staff/workload.html", employees=rows)
