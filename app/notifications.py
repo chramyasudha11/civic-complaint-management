@@ -1,0 +1,34 @@
+from flask import Blueprint, flash, g, redirect, render_template, url_for
+from app.auth import login_required
+from app.database import get_db
+
+notifications = Blueprint("notifications", __name__, url_prefix="/notifications")
+
+
+@notifications.get("/")
+@login_required
+def inbox():
+    items = get_db().execute(
+        """SELECT n.id, n.message, n.is_read, n.created_at, n.complaint_id, c.title AS complaint_title
+           FROM notifications n LEFT JOIN complaints c ON c.id = n.complaint_id
+           WHERE n.user_id = ? ORDER BY n.created_at DESC, n.id DESC""",
+        (g.user["id"],),
+    ).fetchall()
+    unread_count = sum(1 for item in items if not item["is_read"])
+    return render_template("notifications/inbox.html", items=items, unread_count=unread_count)
+
+
+@notifications.post("/<int:notification_id>/read")
+@login_required
+def mark_read(notification_id):
+    db = get_db()
+    cursor = db.execute(
+        "UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?",
+        (notification_id, g.user["id"]),
+    )
+    db.commit()
+    if cursor.rowcount:
+        flash("Notification marked as read.", "success")
+    else:
+        flash("Notification not found.", "error")
+    return redirect(url_for("notifications.inbox"))
