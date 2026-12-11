@@ -92,3 +92,19 @@ def test_staff_queue_clamps_page_to_last_available_page(tmp_path):
     response = make_client(tmp_path).get("/staff/complaints?page=999")
     assert response.status_code == 200
     assert b"Page 1 of 1" in response.data
+
+
+def test_staff_can_sort_queue_by_highest_priority(tmp_path):
+    client = make_client(tmp_path)
+    response = client.get("/staff/complaints?sort=priority_high")
+    road_position = response.data.index(b"Road pothole")
+    water_position = response.data.index(b"Water leak")
+    assert road_position < water_position
+
+
+def test_staff_queue_ignores_unsupported_sort_values(tmp_path):
+    client = make_client(tmp_path)
+    response = client.get("/staff/complaints?sort=drop-table")
+    assert response.status_code == 200
+    assert b"Road pothole" in response.data
+    assert b"Water leak" in response.data
