@@ -12,10 +12,12 @@ def create_app(config_class=Config):
     from app.citizen import citizen
     from app.staff import staff
     from app.admin import admin
+    from app.notifications import notifications
     app.register_blueprint(auth)
     app.register_blueprint(citizen)
     app.register_blueprint(staff)
     app.register_blueprint(admin)
+    app.register_blueprint(notifications)
 
     @app.get("/")
     def index():
