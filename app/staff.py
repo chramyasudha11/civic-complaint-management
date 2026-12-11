@@ -1,4 +1,7 @@
-from flask import Blueprint, flash, g, redirect, render_template, request, url_for
+import csv
+from io import StringIO
+
+from flask import Blueprint, flash, g, make_response, redirect, render_template, request, url_for
 from app.auth import roles_required
 from app.database import get_db
 
@@ -161,3 +164,28 @@ def analytics():
     by_status = db.execute("SELECT status, COUNT(*) AS count FROM complaints GROUP BY status ORDER BY count DESC, status").fetchall()
     feedback = db.execute("SELECT ROUND(AVG(rating), 2) AS average_rating, COUNT(*) AS responses FROM feedback").fetchone()
     return render_template("staff/analytics.html", totals=totals, by_category=by_category, by_status=by_status, feedback=feedback)
+
+
+@staff.get("/staff/reports/complaints.csv")
+@roles_required("supervisor", "admin")
+def export_complaints():
+    db = get_db()
+    rows = db.execute(
+        """SELECT c.id, c.title, c.category, c.status, c.priority, c.created_at, c.updated_at, c.due_at,
+                  citizen.full_name AS citizen_name, citizen.email AS citizen_email,
+                  employee.full_name AS assigned_employee, d.name AS department, w.name AS ward
+           FROM complaints c JOIN users citizen ON citizen.id = c.citizen_id
+           LEFT JOIN users employee ON employee.id = c.assigned_to
+           LEFT JOIN departments d ON d.id = c.department_id
+           LEFT JOIN wards w ON w.id = c.ward_id
+           ORDER BY c.created_at DESC, c.id DESC"""
+    ).fetchall()
+    output = StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Reference", "Title", "Category", "Status", "Priority", "Citizen", "Citizen email", "Assigned employee", "Department", "Ward", "Submitted", "Updated", "Response target"])
+    for row in rows:
+        writer.writerow([row["id"], row["title"], row["category"], row["status"], row["priority"], row["citizen_name"], row["citizen_email"], row["assigned_employee"] or "", row["department"] or "", row["ward"] or "", row["created_at"], row["updated_at"], row["due_at"] or ""])
+    response = make_response(output.getvalue())
+    response.headers["Content-Type"] = "text/csv; charset=utf-8"
+    response.headers["Content-Disposition"] = "attachment; filename=civic-complaints-report.csv"
+    return response
