@@ -29,7 +29,7 @@ def make_client(tmp_path):
 def test_citizen_can_reopen_recently_resolved_complaint(tmp_path):
     client, app = make_client(tmp_path)
 
-    response = client.post("/citizen/complaints/1/reopen")
+    response = client.post("/citizen/complaints/1/reopen", data={"reason": "The street light is still broken after the repair visit."})
     assert response.status_code == 302
 
     with app.app_context():
@@ -46,6 +46,7 @@ def test_citizen_can_reopen_recently_resolved_complaint(tmp_path):
     assert history["old_status"] == "resolved"
     assert history["new_status"] == "under_review"
     assert "Citizen requested reopening" in history["note"]
+    assert "still broken after the repair visit" in history["note"]
     assert notification["user_id"] == 2
     assert "reopened" in notification["message"]
 
@@ -58,7 +59,7 @@ def test_citizen_cannot_reopen_complaint_after_seven_days(tmp_path):
         )
         get_db().commit()
 
-    response = client.post("/citizen/complaints/1/reopen", follow_redirects=True)
+    response = client.post("/citizen/complaints/1/reopen", data={"reason": "The street light is still broken after the repair visit."}, follow_redirects=True)
     assert b"within 7 days" in response.data
 
     with app.app_context():
@@ -73,7 +74,7 @@ def test_citizen_cannot_reopen_after_submitting_feedback(tmp_path):
         )
         get_db().commit()
 
-    response = client.post("/citizen/complaints/1/reopen", follow_redirects=True)
+    response = client.post("/citizen/complaints/1/reopen", data={"reason": "The street light is still broken after the repair visit."}, follow_redirects=True)
     assert b"submitted resolution feedback cannot be reopened" in response.data
 
     with app.app_context():
@@ -90,4 +91,12 @@ def test_citizen_cannot_reopen_another_users_complaint(tmp_path):
         )
         db.commit()
 
-    assert client.post("/citizen/complaints/2/reopen").status_code == 404
+    assert client.post("/citizen/complaints/2/reopen", data={"reason": "The drainage problem is still not fixed after repair."}).status_code == 404
+
+
+def test_reopening_requires_a_meaningful_reason(tmp_path):
+    client, app = make_client(tmp_path)
+    response = client.post("/citizen/complaints/1/reopen", data={"reason": "Still broken"}, follow_redirects=True)
+    assert b"20 to 500 characters" in response.data
+    with app.app_context():
+        assert get_db().execute("SELECT status FROM complaints WHERE id = 1").fetchone()["status"] == "resolved"

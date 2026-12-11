@@ -192,6 +192,11 @@ def reopen_complaint(complaint_id):
         flash("Only resolved complaints can be reopened.", "error")
         return redirect(url_for("citizen.complaint_detail", complaint_id=complaint_id))
 
+    reason = request.form.get("reason", "").strip()
+    if len(reason) < 20 or len(reason) > 500:
+        flash("Explain why the issue remains unresolved using 20 to 500 characters.", "error")
+        return redirect(url_for("citizen.complaint_detail", complaint_id=complaint_id))
+
     feedback = db.execute("SELECT id FROM feedback WHERE complaint_id = ?", (complaint_id,)).fetchone()
     if feedback is not None:
         flash("A complaint with submitted resolution feedback cannot be reopened.", "error")
@@ -212,13 +217,13 @@ def reopen_complaint(complaint_id):
         """INSERT INTO complaint_history
            (complaint_id, actor_id, old_status, new_status, note)
            VALUES (?, ?, 'resolved', 'under_review', ?)""",
-        (complaint_id, g.user["id"], "Citizen requested reopening because the issue remains unresolved"),
+        (complaint_id, g.user["id"], "Citizen requested reopening: " + reason),
     )
     reviewers = db.execute("SELECT id FROM users WHERE role IN ('supervisor', 'admin')").fetchall()
     for reviewer in reviewers:
         db.execute(
             "INSERT INTO notifications (user_id, complaint_id, message) VALUES (?, ?, ?)",
-            (reviewer["id"], complaint_id, "A citizen has reopened a resolved complaint for review."),
+            (reviewer["id"], complaint_id, "A citizen has reopened a resolved complaint for review. Reason: " + reason),
         )
     db.commit()
     flash("Your complaint has been reopened and sent for review.", "success")
