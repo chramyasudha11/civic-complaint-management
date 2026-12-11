@@ -32,3 +32,13 @@ def mark_read(notification_id):
     else:
         flash("Notification not found.", "error")
     return redirect(url_for("notifications.inbox"))
+
+
+@notifications.post("/read-all")
+@login_required
+def mark_all_read():
+    db = get_db()
+    cursor = db.execute("UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0", (g.user["id"],))
+    db.commit()
+    flash(str(cursor.rowcount) + " notification(s) marked as read.", "success")
+    return redirect(url_for("notifications.inbox"))
