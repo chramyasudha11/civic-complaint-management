@@ -39,6 +39,7 @@ def complaint_queue():
     search_term = request.args.get("q", "").strip()[:100]
     selected_status = request.args.get("status", "").strip()
     selected_category = request.args.get("category", "").strip()
+    selected_ward = request.args.get("ward_id", "").strip()
     if search_term:
         filters.append("(c.title LIKE ? OR c.description LIKE ? OR CAST(c.id AS TEXT) = ?)")
         values.extend([f"%{search_term}%", f"%{search_term}%", search_term.lstrip("#")])
@@ -48,16 +49,23 @@ def complaint_queue():
     if selected_category:
         filters.append("c.category = ?")
         values.append(selected_category)
+    if selected_ward:
+        filters.append("c.ward_id = ?")
+        values.append(int(selected_ward) if selected_ward.isdigit() else -1)
     where_clause = " WHERE " + " AND ".join(filters) if filters else ""
     complaints = db.execute(
-        """SELECT c.id, c.title, c.category, c.status, c.priority, c.created_at, u.full_name AS citizen_name
-           FROM complaints c JOIN users u ON u.id = c.citizen_id""" + where_clause +
+        """SELECT c.id, c.title, c.category, c.status, c.priority, c.created_at,
+                  u.full_name AS citizen_name, w.name AS ward_name
+           FROM complaints c JOIN users u ON u.id = c.citizen_id
+           LEFT JOIN wards w ON w.id = c.ward_id""" + where_clause +
         " ORDER BY c.created_at DESC, c.id DESC", values
     ).fetchall()
     categories = db.execute("SELECT DISTINCT category FROM complaints ORDER BY category").fetchall()
+    wards = db.execute("SELECT id, name FROM wards ORDER BY name").fetchall()
     return render_template("staff/complaints.html", complaints=complaints, transitions=ALLOWED_TRANSITIONS,
                            search_term=search_term, selected_status=selected_status,
-                           selected_category=selected_category, categories=categories)
+                           selected_category=selected_category, categories=categories,
+                           selected_ward=selected_ward, wards=wards)
 
 
 @staff.post("/staff/complaints/<int:complaint_id>/status")
