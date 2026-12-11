@@ -1,6 +1,6 @@
 from flask import Flask, jsonify, render_template
 from config import Config
-from app.database import init_app as init_database, init_db
+from app.database import init_app as init_database
 
 
 def create_app(config_class=Config):
@@ -10,13 +10,10 @@ def create_app(config_class=Config):
 
     from app.auth import auth
     from app.citizen import citizen
+    from app.staff import staff
     app.register_blueprint(auth)
     app.register_blueprint(citizen)
-
-    @app.cli.command("init-db")
-    def init_db_command():
-        init_db()
-        app.logger.info("Initialized the civic complaint database.")
+    app.register_blueprint(staff)
 
     @app.get("/")
     def index():
