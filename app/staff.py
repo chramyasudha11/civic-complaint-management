@@ -206,6 +206,21 @@ def analytics():
     by_category = db.execute("SELECT category, COUNT(*) AS count FROM complaints GROUP BY category ORDER BY count DESC, category").fetchall()
     by_status = db.execute("SELECT status, COUNT(*) AS count FROM complaints GROUP BY status ORDER BY count DESC, status").fetchall()
     feedback = db.execute("SELECT ROUND(AVG(rating), 2) AS average_rating, COUNT(*) AS responses FROM feedback").fetchone()
+    monthly_trends = db.execute(
+        """WITH RECURSIVE months(month_start, month_label) AS (
+               SELECT date('now', 'start of month', '-11 months'),
+                      strftime('%Y-%m', date('now', 'start of month', '-11 months'))
+               UNION ALL
+               SELECT date(month_start, '+1 month'), strftime('%Y-%m', date(month_start, '+1 month'))
+               FROM months WHERE month_start < date('now', 'start of month')
+           )
+           SELECT months.month_label,
+                  COUNT(c.id) AS total_count,
+                  SUM(CASE WHEN c.status = 'resolved' THEN 1 ELSE 0 END) AS resolved_count
+           FROM months LEFT JOIN complaints c
+             ON strftime('%Y-%m', c.created_at) = months.month_label
+           GROUP BY months.month_label ORDER BY months.month_start"""
+    ).fetchall()
     by_department = db.execute(
         """SELECT COALESCE(d.name, 'Unassigned department') AS department_name,
                   COUNT(c.id) AS total_count,
@@ -226,7 +241,7 @@ def analytics():
            ORDER BY total_count DESC, ward_name"""
     ).fetchall()
     return render_template("staff/analytics.html", totals=totals, by_category=by_category,
-                           by_status=by_status, feedback=feedback, by_ward=by_ward, by_department=by_department)
+                           by_status=by_status, feedback=feedback, by_ward=by_ward, by_department=by_department, monthly_trends=monthly_trends)
 
 
 @staff.get("/staff/reports/complaints.csv")
