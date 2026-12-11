@@ -111,3 +111,33 @@ def test_notification_inbox_clamps_invalid_page_numbers(tmp_path):
     assert response.status_code == 200
     assert b"Your complaint was assigned" in response.data
     assert b"Page 1 of 1" in response.data
+
+
+def test_mark_read_returns_to_current_filtered_notification_page(tmp_path):
+    client, app = make_client(tmp_path)
+    with app.app_context():
+        db = get_db()
+        for number in range(1, 13):
+            db.execute(
+                "INSERT INTO notifications (user_id, message) VALUES (1, ?)",
+                (f"Road notice {number:02d}",),
+            )
+        db.commit()
+    response = client.post(
+        "/notifications/1/read?page=2&q=Road&state=unread",
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/notifications/?page=2&q=Road&state=unread")
+    with app.app_context():
+        assert get_db().execute("SELECT is_read FROM notifications WHERE id = 1").fetchone()[0] == 1
+
+
+def test_mark_all_read_preserves_search_and_read_state_context(tmp_path):
+    client, _app = make_client(tmp_path)
+    response = client.post(
+        "/notifications/read-all?page=3&q=complaint&state=unread",
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/notifications/?page=3&q=complaint&state=unread")
