@@ -157,13 +157,13 @@ def test_admin_staff_directory_paginates_and_preserves_role_search(tmp_path):
         session["user_id"] = 1
 
     first_page = client.get("/admin/users?q=Employee&role=employee")
-    assert b"Employee 11" in first_page.data
-    assert b"Employee 02" not in first_page.data
+    assert b"Employee 09" in first_page.data
+    assert b"Employee 10" not in first_page.data
     assert b"Showing 10 of 12 staff accounts" in first_page.data
     assert b"page=2" in first_page.data
     second_page = client.get("/admin/users?q=Employee&role=employee&page=2")
-    assert b"Employee 01" in second_page.data
-    assert b"Employee 00" in second_page.data
+    assert b"Employee 11" in second_page.data
+    assert b"Employee 10" in second_page.data
     assert b"Employee 11" not in second_page.data
 
 
