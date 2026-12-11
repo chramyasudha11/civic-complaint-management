@@ -1,4 +1,6 @@
-from flask import Blueprint, flash, g, redirect, render_template, request, url_for
+from datetime import datetime, timedelta
+
+from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
 from app.auth import login_required
 from app.database import get_db
 
@@ -45,8 +47,8 @@ def new_complaint():
                     ward_id = int(ward_value)
         if error is None:
             cursor = db.execute(
-                "INSERT INTO complaints (citizen_id, ward_id, title, category, description) VALUES (?, ?, ?, ?, ?)",
-                (g.user["id"], ward_id, title, category, description),
+                "INSERT INTO complaints (citizen_id, ward_id, title, category, description, due_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (g.user["id"], ward_id, title, category, description, (datetime.utcnow() + timedelta(hours=current_app.config["COMPLAINT_SLA_HOURS"])).isoformat(timespec="seconds")),
             )
             complaint_id = cursor.lastrowid
             db.execute(

@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS complaints (
     status TEXT NOT NULL DEFAULT 'submitted',
     priority TEXT NOT NULL DEFAULT 'normal',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    due_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS complaint_history (
