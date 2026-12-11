@@ -1,4 +1,4 @@
-from flask import Blueprint, flash, g, redirect, render_template, url_for
+from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 from app.auth import login_required
 from app.database import get_db
 
@@ -8,14 +8,23 @@ notifications = Blueprint("notifications", __name__, url_prefix="/notifications"
 @notifications.get("/")
 @login_required
 def inbox():
-    items = get_db().execute(
+    selected_state = request.args.get("state", "").strip()
+    if selected_state not in {"unread", "read"}:
+        selected_state = ""
+    filters = ["n.user_id = ?"]
+    values = [g.user["id"]]
+    if selected_state == "unread":
+        filters.append("n.is_read = 0")
+    elif selected_state == "read":
+        filters.append("n.is_read = 1")
+    query = (
         """SELECT n.id, n.message, n.is_read, n.created_at, n.complaint_id, c.title AS complaint_title
            FROM notifications n LEFT JOIN complaints c ON c.id = n.complaint_id
-           WHERE n.user_id = ? ORDER BY n.created_at DESC, n.id DESC""",
-        (g.user["id"],),
-    ).fetchall()
+           WHERE """ + " AND ".join(filters) + " ORDER BY n.created_at DESC, n.id DESC"
+    )
+    items = get_db().execute(query, values).fetchall()
     unread_count = sum(1 for item in items if not item["is_read"])
-    return render_template("notifications/inbox.html", items=items, unread_count=unread_count)
+    return render_template("notifications/inbox.html", items=items, unread_count=unread_count, selected_state=selected_state)
 
 
 @notifications.post("/<int:notification_id>/read")

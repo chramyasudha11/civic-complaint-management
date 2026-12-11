@@ -44,3 +44,20 @@ def test_user_cannot_mark_another_users_notification_as_read(tmp_path):
     client.post("/notifications/2/read")
     with app.app_context():
         assert get_db().execute("SELECT is_read FROM notifications WHERE id = 2").fetchone()[0] == 0
+
+
+def test_notification_inbox_filters_unread_and_read_items(tmp_path):
+    client, _app = make_client(tmp_path)
+    client.post("/notifications/1/read")
+    unread = client.get("/notifications/?state=unread")
+    assert b"Your complaint was assigned" not in unread.data
+    read = client.get("/notifications/?state=read")
+    assert b"Your complaint was assigned" in read.data
+    assert b"Private notification" not in read.data
+
+
+def test_invalid_notification_filter_shows_all_own_items(tmp_path):
+    client, _app = make_client(tmp_path)
+    response = client.get("/notifications/?state=unknown")
+    assert b"Your complaint was assigned" in response.data
+    assert b"Private notification" not in response.data
