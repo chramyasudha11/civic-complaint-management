@@ -67,11 +67,17 @@ def new_complaint():
 def complaint_list():
     if g.user["role"] != "citizen":
         return "Citizen access required.", 403
-    complaints = get_db().execute(
-        "SELECT id, title, category, status, priority, created_at FROM complaints WHERE citizen_id = ? ORDER BY created_at DESC, id DESC",
-        (g.user["id"],),
+    db = get_db()
+    page = max(request.args.get("page", 1, type=int) or 1, 1)
+    per_page = 10
+    total = db.execute("SELECT COUNT(*) FROM complaints WHERE citizen_id = ?", (g.user["id"],)).fetchone()[0]
+    page_count = max((total + per_page - 1) // per_page, 1)
+    page = min(page, page_count)
+    complaints = db.execute(
+        "SELECT id, title, category, status, priority, created_at FROM complaints WHERE citizen_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+        (g.user["id"], per_page, (page - 1) * per_page),
     ).fetchall()
-    return render_template("citizen/complaints.html", complaints=complaints)
+    return render_template("citizen/complaints.html", complaints=complaints, page=page, page_count=page_count, total=total)
 
 
 @citizen.get("/complaints/<int:complaint_id>")
