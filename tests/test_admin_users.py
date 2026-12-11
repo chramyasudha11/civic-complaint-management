@@ -133,3 +133,56 @@ def test_admin_cannot_edit_citizen_through_staff_editor(tmp_path):
     assert b"Only existing employee or supervisor" in response.data
     with app.app_context():
         assert get_db().execute("SELECT email FROM users WHERE id = 2").fetchone()["email"] == "citizen@example.com"
+
+
+def test_admin_staff_directory_paginates_and_preserves_role_search(tmp_path):
+    class TestConfig:
+        TESTING = True
+        SECRET_KEY = "test-secret"
+        DEBUG = False
+        DATABASE = str(tmp_path / "staff-pagination.sqlite3")
+    app = create_app(TestConfig)
+    with app.app_context():
+        init_db()
+        db = get_db()
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Admin', 'admin@example.com', 'x', 'admin')")
+        for number in range(12):
+            db.execute(
+                "INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, 'x', 'employee')",
+                (f"Employee {number:02d}", f"employee{number:02d}@example.com"),
+            )
+        db.commit()
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+
+    first_page = client.get("/admin/users?q=Employee&role=employee")
+    assert b"Employee 11" in first_page.data
+    assert b"Employee 02" not in first_page.data
+    assert b"Showing 10 of 12 staff accounts" in first_page.data
+    assert b"page=2" in first_page.data
+    second_page = client.get("/admin/users?q=Employee&role=employee&page=2")
+    assert b"Employee 01" in second_page.data
+    assert b"Employee 00" in second_page.data
+    assert b"Employee 11" not in second_page.data
+
+
+def test_admin_staff_directory_clamps_out_of_range_page(tmp_path):
+    class TestConfig:
+        TESTING = True
+        SECRET_KEY = "test-secret"
+        DEBUG = False
+        DATABASE = str(tmp_path / "staff-page-clamp.sqlite3")
+    app = create_app(TestConfig)
+    with app.app_context():
+        init_db()
+        db = get_db()
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Admin', 'admin@example.com', 'x', 'admin')")
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Employee', 'employee@example.com', 'x', 'employee')")
+        db.commit()
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+    response = client.get("/admin/users?page=500")
+    assert b"Employee" in response.data
+    assert b"Page 1 of 1" in response.data
