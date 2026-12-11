@@ -161,3 +161,55 @@ def submit_feedback(complaint_id):
         db.commit()
         flash("Thank you for your feedback.", "success")
     return redirect(url_for("citizen.complaint_detail", complaint_id=complaint_id))
+
+
+@citizen.post("/complaints/<int:complaint_id>/reopen")
+@login_required
+def reopen_complaint(complaint_id):
+    if g.user["role"] != "citizen":
+        return "Citizen access required.", 403
+
+    db = get_db()
+    complaint = db.execute(
+        "SELECT id, status FROM complaints WHERE id = ? AND citizen_id = ?",
+        (complaint_id, g.user["id"]),
+    ).fetchone()
+    if complaint is None:
+        from flask import abort
+        abort(404)
+
+    if complaint["status"] != "resolved":
+        flash("Only resolved complaints can be reopened.", "error")
+        return redirect(url_for("citizen.complaint_detail", complaint_id=complaint_id))
+
+    feedback = db.execute("SELECT id FROM feedback WHERE complaint_id = ?", (complaint_id,)).fetchone()
+    if feedback is not None:
+        flash("A complaint with submitted resolution feedback cannot be reopened.", "error")
+        return redirect(url_for("citizen.complaint_detail", complaint_id=complaint_id))
+
+    updated = db.execute(
+        """UPDATE complaints
+           SET status = 'under_review', updated_at = CURRENT_TIMESTAMP
+           WHERE id = ? AND citizen_id = ? AND status = 'resolved'
+             AND julianday('now') - julianday(updated_at) BETWEEN 0 AND 7""",
+        (complaint_id, g.user["id"]),
+    )
+    if updated.rowcount != 1:
+        flash("Complaints can only be reopened within 7 days of resolution.", "error")
+        return redirect(url_for("citizen.complaint_detail", complaint_id=complaint_id))
+
+    db.execute(
+        """INSERT INTO complaint_history
+           (complaint_id, actor_id, old_status, new_status, note)
+           VALUES (?, ?, 'resolved', 'under_review', ?)""",
+        (complaint_id, g.user["id"], "Citizen requested reopening because the issue remains unresolved"),
+    )
+    reviewers = db.execute("SELECT id FROM users WHERE role IN ('supervisor', 'admin')").fetchall()
+    for reviewer in reviewers:
+        db.execute(
+            "INSERT INTO notifications (user_id, complaint_id, message) VALUES (?, ?, ?)",
+            (reviewer["id"], complaint_id, "A citizen has reopened a resolved complaint for review."),
+        )
+    db.commit()
+    flash("Your complaint has been reopened and sent for review.", "success")
+    return redirect(url_for("citizen.complaint_detail", complaint_id=complaint_id))
