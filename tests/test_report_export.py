@@ -67,3 +67,33 @@ def test_citizen_cannot_export_complaint_audit_history(tmp_path):
     with client.session_transaction() as session:
         session["user_id"] = 1
     assert client.get("/staff/reports/history.csv").status_code == 403
+
+
+def test_supervisor_can_export_citizen_feedback(tmp_path):
+    client = make_supervisor(tmp_path)
+    with client.application.app_context():
+        db = get_db()
+        db.execute("INSERT INTO feedback (complaint_id, citizen_id, rating, comment) VALUES (1, 1, 5, 'Excellent repair work.')")
+        db.commit()
+    response = client.get("/staff/reports/feedback.csv")
+    assert response.status_code == 200
+    assert "text/csv" in response.headers["Content-Type"]
+    assert b"Excellent repair work." in response.data
+    assert b"Feedback reference" in response.data
+
+
+def test_citizen_cannot_export_feedback_report(tmp_path):
+    client = make_supervisor(tmp_path)
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+    assert client.get("/staff/reports/feedback.csv").status_code == 403
+
+
+def test_feedback_export_neutralizes_spreadsheet_formulas(tmp_path):
+    client = make_supervisor(tmp_path)
+    with client.application.app_context():
+        db = get_db()
+        db.execute("INSERT INTO feedback (complaint_id, citizen_id, rating, comment) VALUES (1, 1, 5, '=HYPERLINK("https://example.com")')")
+        db.commit()
+    response = client.get("/staff/reports/feedback.csv")
+    assert b"'=HYPERLINK" in response.data
