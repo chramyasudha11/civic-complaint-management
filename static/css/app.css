@@ -7,20 +7,17 @@ body { margin: 0; }
 .eyebrow { color: #2457a7; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
 .button { display: inline-block; padding: .85rem 1.2rem; border: 0; border-radius: .6rem; color: white; background: #2457a7; text-decoration: none; font: inherit; font-weight: 700; cursor: pointer; }
 .button.secondary { background: #52657f; }
+.button.danger { background: #9b3434; padding: .5rem .7rem; }
 .content { max-width: 1100px; margin: auto; padding: 3rem 1.5rem; }
 .form-card { width: min(100% - 2rem, 560px); margin: 5vh auto; padding: 2rem; background: white; border: 1px solid #dce5f0; border-radius: 1rem; box-shadow: 0 1rem 3rem #172b4d12; }
-.form-card form { display: grid; gap: 1rem; margin-top: 1.5rem; }
-.form-card label { display: grid; gap: .4rem; font-weight: 600; }
-.form-card input, .form-card select, .form-card textarea { width: 100%; padding: .8rem; border: 1px solid #cbd6e5; border-radius: .5rem; font: inherit; }
+.form-card form, .stack-form { display: grid; gap: 1rem; margin-top: 1.5rem; }
+.form-card label, .stack-form label { display: grid; gap: .4rem; font-weight: 600; }
+.form-card input, .form-card select, .form-card textarea, .stack-form input { width: 100%; padding: .8rem; border: 1px solid #cbd6e5; border-radius: .5rem; font: inherit; }
 .notice { padding: .75rem; border-radius: .5rem; background: #eef3fa; }
 .notice.error { color: #8d2020; background: #fff0f0; }
 .notice.success { color: #17633b; background: #eaf8f0; }
-.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.5rem 0; }
-.table-wrap { overflow-x: auto; background: white; border: 1px solid #dce5f0; border-radius: .75rem; }
-table { width: 100%; border-collapse: collapse; text-align: left; }
-th, td { padding: .85rem; border-bottom: 1px solid #e7edf5; vertical-align: top; }
-.status { display: inline-block; padding: .25rem .55rem; border-radius: 999px; background: #e8f1ff; color: #2457a7; font-size: .85rem; }
-.inline-form { display: grid; gap: .4rem; min-width: 180px; }
-.inline-form input, .inline-form select { padding: .5rem; border: 1px solid #cbd6e5; border-radius: .4rem; }
-.timeline { border-left: 2px solid #cbd8ea; padding-left: 1.5rem; }
-.timeline li { margin: 1rem 0; }
+.management-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; }
+.management-grid section { padding: 1.25rem; background: white; border: 1px solid #dce5f0; border-radius: .8rem; }
+.managed-list { list-style: none; padding: 0; }
+.managed-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem 0; border-bottom: 1px solid #e7edf5; }
+.managed-list small { display: block; color: #65758b; margin-top: .2rem; }
