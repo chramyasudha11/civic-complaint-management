@@ -43,3 +43,40 @@ def test_supervisor_cannot_assign_to_citizen_account(tmp_path):
     assert b"Choose an active employee" in response.data
     with app.app_context():
         assert get_db().execute("SELECT assigned_to FROM complaints WHERE id = 1").fetchone()[0] is None
+
+
+def test_reassignment_notifies_previous_employee_and_citizen(tmp_path):
+    client, app = make_supervisor_client(tmp_path)
+    with app.app_context():
+        db = get_db()
+        db.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES ('Second Employee', 'second@example.com', 'x', 'employee')")
+        db.execute("UPDATE complaints SET assigned_to = 3 WHERE id = 1")
+        db.commit()
+
+    response = client.post("/staff/complaints/1/assign", data={"employee_id": "4"})
+    assert response.status_code == 302
+    with app.app_context():
+        db = get_db()
+        assert db.execute("SELECT assigned_to FROM complaints WHERE id = 1").fetchone()[0] == 4
+        notices = db.execute("SELECT user_id, message FROM notifications WHERE complaint_id = 1 ORDER BY id").fetchall()
+        history = db.execute("SELECT note FROM complaint_history WHERE complaint_id = 1 ORDER BY id DESC LIMIT 1").fetchone()
+    assert [row["user_id"] for row in notices] == [4, 3, 1]
+    assert "reassigned" in notices[1]["message"]
+    assert "assigned" in notices[2]["message"]
+    assert "reassigned from employee #3 to employee #4" in history["note"]
+
+
+def test_assigning_same_employee_does_not_create_duplicate_history_or_notifications(tmp_path):
+    client, app = make_supervisor_client(tmp_path)
+    client.post("/staff/complaints/1/assign", data={"employee_id": "3"})
+    with app.app_context():
+        db = get_db()
+        before_notifications = db.execute("SELECT COUNT(*) FROM notifications").fetchone()[0]
+        before_history = db.execute("SELECT COUNT(*) FROM complaint_history").fetchone()[0]
+
+    response = client.post("/staff/complaints/1/assign", data={"employee_id": "3"})
+    assert response.status_code == 302
+    with app.app_context():
+        db = get_db()
+        assert db.execute("SELECT COUNT(*) FROM notifications").fetchone()[0] == before_notifications
+        assert db.execute("SELECT COUNT(*) FROM complaint_history").fetchone()[0] == before_history
