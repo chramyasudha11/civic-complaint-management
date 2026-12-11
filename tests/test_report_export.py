@@ -93,7 +93,7 @@ def test_feedback_export_neutralizes_spreadsheet_formulas(tmp_path):
     client = make_supervisor(tmp_path)
     with client.application.app_context():
         db = get_db()
-        db.execute("INSERT INTO feedback (complaint_id, citizen_id, rating, comment) VALUES (1, 1, 5, '=HYPERLINK("https://example.com")')")
+        db.execute("INSERT INTO feedback (complaint_id, citizen_id, rating, comment) VALUES (1, 1, 5, ?)", ('=HYPERLINK("https://example.com")',))
         db.commit()
     response = client.get("/staff/reports/feedback.csv")
     assert b"'=HYPERLINK" in response.data
