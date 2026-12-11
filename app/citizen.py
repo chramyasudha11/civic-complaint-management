@@ -79,16 +79,22 @@ def complaint_list():
     if g.user["role"] != "citizen":
         return "Citizen access required.", 403
     db = get_db()
-    page = max(request.args.get("page", 1, type=int) or 1, 1)
-    per_page = 10
-    total = db.execute("SELECT COUNT(*) FROM complaints WHERE citizen_id = ?", (g.user["id"],)).fetchone()[0]
-    page_count = max((total + per_page - 1) // per_page, 1)
-    page = min(page, page_count)
+    search_term = request.args.get("q", "").strip()[:100]
+    selected_status = request.args.get("status", "").strip()
+    filters = ["citizen_id = ?"]
+    values = [g.user["id"]]
+    if search_term:
+        filters.append("(title LIKE ? OR description LIKE ? OR CAST(id AS TEXT) = ?)")
+        values.extend([f"%{search_term}%", f"%{search_term}%", search_term.lstrip("#")])
+    if selected_status:
+        filters.append("status = ?")
+        values.append(selected_status)
+    where_clause = " AND ".join(filters)
     complaints = db.execute(
-        "SELECT id, title, category, status, priority, created_at FROM complaints WHERE citizen_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
-        (g.user["id"], per_page, (page - 1) * per_page),
+        "SELECT id, title, category, status, priority, created_at FROM complaints WHERE " + where_clause + " ORDER BY created_at DESC, id DESC",
+        values,
     ).fetchall()
-    return render_template("citizen/complaints.html", complaints=complaints, page=page, page_count=page_count, total=total)
+    return render_template("citizen/complaints.html", complaints=complaints, search_term=search_term, selected_status=selected_status)
 
 
 @citizen.get("/complaints/<int:complaint_id>")
