@@ -108,3 +108,27 @@ def test_resolved_complaints_do_not_count_toward_employee_capacity(tmp_path):
     assert response.status_code == 302
     with app.app_context():
         assert get_db().execute("SELECT assigned_to FROM complaints WHERE id = 1").fetchone()[0] == 4
+
+def test_assignment_board_filters_by_search_status_and_assignment_state(tmp_path):
+    client, app = make_supervisor_client(tmp_path)
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "INSERT INTO complaints (citizen_id, title, category, description, status) VALUES (1, 'Street light outage', 'Electrical', 'Street light is broken near the park.', 'submitted')"
+        )
+        db.execute(
+            "INSERT INTO complaints (citizen_id, assigned_to, title, category, description, status) VALUES (1, 3, 'Water supply issue', 'Water', 'No water supply in the lane.', 'in_progress')"
+        )
+        db.commit()
+
+    response = client.get("/staff/assignments?q=Street&status=submitted&assignment=unassigned")
+    assert b"Street light outage" in response.data
+    assert b"Water supply issue" not in response.data
+    assert b"Title or complaint reference" in response.data
+
+
+def test_assignment_board_ignores_invalid_filter_values(tmp_path):
+    client, _app = make_supervisor_client(tmp_path)
+    response = client.get("/staff/assignments?status=invalid&assignment=unknown")
+    assert response.status_code == 200
+    assert b"Blocked drain" in response.data
