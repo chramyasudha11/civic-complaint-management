@@ -61,13 +61,18 @@ def complaint_queue():
         filters.append("c.department_id = ?")
         values.append(int(selected_department) if selected_department.isdigit() else -1)
     where_clause = " WHERE " + " AND ".join(filters) if filters else ""
+    total = db.execute("SELECT COUNT(*) FROM complaints c" + where_clause, values).fetchone()[0]
+    per_page = 10
+    page_count = max((total + per_page - 1) // per_page, 1)
+    page = max(request.args.get("page", 1, type=int) or 1, 1)
+    page = min(page, page_count)
     complaints = db.execute(
         """SELECT c.id, c.title, c.category, c.status, c.priority, c.created_at,
                   u.full_name AS citizen_name, w.name AS ward_name, d.name AS department_name
            FROM complaints c JOIN users u ON u.id = c.citizen_id
            LEFT JOIN wards w ON w.id = c.ward_id
            LEFT JOIN departments d ON d.id = c.department_id""" + where_clause +
-        " ORDER BY c.created_at DESC, c.id DESC", values
+        " ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?", values + [per_page, (page - 1) * per_page]
     ).fetchall()
     categories = db.execute("SELECT DISTINCT category FROM complaints ORDER BY category").fetchall()
     wards = db.execute("SELECT id, name FROM wards ORDER BY name").fetchall()
@@ -76,7 +81,8 @@ def complaint_queue():
                            search_term=search_term, selected_status=selected_status,
                            selected_category=selected_category, categories=categories,
                            selected_ward=selected_ward, wards=wards, selected_priority=selected_priority,
-                           selected_department=selected_department, departments=departments)
+                           selected_department=selected_department, departments=departments,
+                           page=page, page_count=page_count, total=total)
 
 
 @staff.post("/staff/complaints/<int:complaint_id>/status")
