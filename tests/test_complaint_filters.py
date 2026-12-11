@@ -68,3 +68,27 @@ def test_invalid_department_filter_returns_no_complaints(tmp_path):
     response = make_client(tmp_path).get("/staff/complaints?department_id=bad")
     assert response.status_code == 200
     assert b"No complaints match the selected filters." in response.data
+
+
+def test_staff_complaint_queue_paginates_and_preserves_filters(tmp_path):
+    client = make_client(tmp_path)
+    with client.application.app_context():
+        db = get_db()
+        for index in range(12):
+            db.execute(
+                "INSERT INTO complaints (citizen_id, title, category, description, status, priority) VALUES (1, ?, 'Road and potholes', 'Additional complaint description for pagination test.', 'submitted', 'urgent')",
+                (f"Road report {index:02d}",),
+            )
+        db.commit()
+    first = client.get("/staff/complaints?priority=urgent&page=1")
+    second = client.get("/staff/complaints?priority=urgent&page=2")
+    assert b"Page 1 of 2" in first.data
+    assert b"Page 2 of 2" in second.data
+    assert b"priority=urgent" in first.data
+    assert b"Road report 00" in second.data
+
+
+def test_staff_queue_clamps_page_to_last_available_page(tmp_path):
+    response = make_client(tmp_path).get("/staff/complaints?page=999")
+    assert response.status_code == 200
+    assert b"Page 1 of 1" in response.data
