@@ -42,6 +42,15 @@ def complaint_queue():
     selected_ward = request.args.get("ward_id", "").strip()
     selected_priority = request.args.get("priority", "").strip().lower()
     selected_department = request.args.get("department_id", "").strip()
+    selected_sort = request.args.get("sort", "newest").strip()
+    if selected_sort not in {"newest", "oldest", "priority_high", "priority_low"}:
+        selected_sort = "newest"
+    order_by = {
+        "newest": "c.created_at DESC, c.id DESC",
+        "oldest": "c.created_at ASC, c.id ASC",
+        "priority_high": "CASE c.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END, c.created_at ASC",
+        "priority_low": "CASE c.priority WHEN 'low' THEN 1 WHEN 'normal' THEN 2 WHEN 'high' THEN 3 ELSE 4 END, c.created_at DESC",
+    }[selected_sort]
     if search_term:
         filters.append("(c.title LIKE ? OR c.description LIKE ? OR CAST(c.id AS TEXT) = ?)")
         values.extend([f"%{search_term}%", f"%{search_term}%", search_term.lstrip("#")])
@@ -72,7 +81,7 @@ def complaint_queue():
            FROM complaints c JOIN users u ON u.id = c.citizen_id
            LEFT JOIN wards w ON w.id = c.ward_id
            LEFT JOIN departments d ON d.id = c.department_id""" + where_clause +
-        " ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?", values + [per_page, (page - 1) * per_page]
+        " ORDER BY " + order_by + " LIMIT ? OFFSET ?", values + [per_page, (page - 1) * per_page]
     ).fetchall()
     categories = db.execute("SELECT DISTINCT category FROM complaints ORDER BY category").fetchall()
     wards = db.execute("SELECT id, name FROM wards ORDER BY name").fetchall()
@@ -82,7 +91,7 @@ def complaint_queue():
                            selected_category=selected_category, categories=categories,
                            selected_ward=selected_ward, wards=wards, selected_priority=selected_priority,
                            selected_department=selected_department, departments=departments,
-                           page=page, page_count=page_count, total=total)
+                           page=page, page_count=page_count, total=total, selected_sort=selected_sort)
 
 
 @staff.post("/staff/complaints/<int:complaint_id>/status")
