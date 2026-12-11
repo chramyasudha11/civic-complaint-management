@@ -21,7 +21,7 @@ def inbox():
         """SELECT n.id, n.message, n.is_read, n.created_at, n.complaint_id, c.title AS complaint_title
            FROM notifications n LEFT JOIN complaints c ON c.id = n.complaint_id
            WHERE " + " AND ".join(filters) + " ORDER BY n.created_at DESC, n.id DESC""",
-        (g.user["id"],),
+        values,
     ).fetchall()
     unread_count = sum(1 for item in items if not item["is_read"])
     return render_template("notifications/inbox.html", items=items, unread_count=unread_count, selected_state=selected_state)
